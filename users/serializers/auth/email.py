@@ -5,7 +5,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from users.models import User
 from users.validators import validate_email_login, validate_user_code
-from users.methods import login, verify_email
+from users.methods import login, provider_status, verify_email
 from users.serializers.auth.base import AuthUserSerializer
 from users.common_error_messages import NOT_REGISTERED_USER, INCORRECT_LOGIN_DATA
 from users.verification.email import send_verification_code_email_message_to_user
@@ -54,8 +54,8 @@ class VerifyEmailSerializer(serializers.Serializer):
 
 class EmailLogInSerializer(serializers.Serializer):
     email = serializers.CharField()
-    password = serializers.CharField()
-
+    password = serializers.CharField(required=False) # Check the implement the way if the provider want to login with password
+    
     def validate(self, attrs):
         validated_data = super().validate(attrs)
 
@@ -64,6 +64,13 @@ class EmailLogInSerializer(serializers.Serializer):
         except User.DoesNotExist:
             raise ValidationError(NOT_REGISTERED_USER)
         
+        if user.is_provider and not validated_data.get('password'):
+             raise ValidationError(_('Password is required for provider.'))
+        
+        if validated_data.get('password'):
+            if not check_password(validated_data['password'], user.password):
+                raise ValidationError(INCORRECT_LOGIN_DATA)
+            
         validate_email_login(user)
         
         if not check_password(validated_data['password'], user.password):
@@ -74,4 +81,6 @@ class EmailLogInSerializer(serializers.Serializer):
             ret.update(login(user))
         else:
             send_verification_code_email_message_to_user(user)
+        if user.is_provider:
+            ret.update(provider_status(user))
         return ret

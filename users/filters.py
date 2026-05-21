@@ -33,7 +33,7 @@ class UserFilter(filters.FilterSet):
             'phone_number': FilterLookupExpr.STRING,
             'phone_number_verified': FilterLookupExpr.BOOLEAN,
 
-            'first_name': FilterLookupExpr.STRING,
-            'last_name': FilterLookupExpr.STRING,
+            # 'first_name': FilterLookupExpr.STRING,
+            # 'last_name': FilterLookupExpr.STRING,
             'language_code': FilterLookupExpr.OTHER,
         }

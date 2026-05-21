@@ -9,6 +9,5 @@ class SmallUserSerializer(serializers.ModelSerializer):
             'id',
             'email',
             'phone_number',
-            'first_name',
-            'last_name',
+
         )

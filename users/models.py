@@ -7,16 +7,26 @@ from safedelete.managers import SafeDeleteManager
 from common.audit.models import HistoricalAuditModel
 
 
+def user_id_image_path(user, filname):
+    return f'users/id_images/{user}_{filname}'
+
+
+def user_paperwork_path(user, filename):
+    return f'users/paperworks_images/{user}_{filename}'
+
+
+
 class UserManager(SafeDeleteManager, BaseUserManager):
     def create_user(self, **data):
-        data['password'] = make_password(data['password'])
+        if data.get('password'):
+            data['password'] = make_password(data['password'])
         if data.get('email'):
             data['email'] = self.normalize_email(data['email'])
         return super().create(**data)
     
     def create_superuser(self, **data):
         data['is_superuser'] = True
-        data['is_staff'] = True
+        # data['is_staff'] = True
         data['is_admin'] = True
         data['email_verified'] = True
         data['phone_number_verified'] = True
@@ -24,33 +34,75 @@ class UserManager(SafeDeleteManager, BaseUserManager):
 
 
 class User(AbstractUser, HistoricalAuditModel):
+
+    STATUS_AS_PROVIDER_CHECKED_BY_NO_ONE = 1
+    STATUS_AS_PROVIDER_CHECKED_BY_AI = 2
+    STATUS_AS_PROVIDER_CHECKED_BY_ADMIN = 3
+
+    STATUS_AS_PROVIDER_CHECKED_BY_CHOICES = (
+        (STATUS_AS_PROVIDER_CHECKED_BY_NO_ONE, 'By No One'),
+        (STATUS_AS_PROVIDER_CHECKED_BY_AI, 'By AI'),
+        (STATUS_AS_PROVIDER_CHECKED_BY_ADMIN, 'By Admin'),
+    )
+
+    STATUS_AS_PROVIDER_NOT = 1
+    STATUS_AS_PROVIDER_NEW = 2
+    STATUS_AS_PROVIDER_ACCEPTED = 3
+    STATUS_AS_PROVIDER_REJECTED = 4
+
+    STATUS_AS_PROVIDER_CHOICES = (
+        (STATUS_AS_PROVIDER_NOT, 'Not Provider'),
+        (STATUS_AS_PROVIDER_NEW, 'New'),
+        (STATUS_AS_PROVIDER_REJECTED, 'Rejected'),
+        (STATUS_AS_PROVIDER_ACCEPTED, 'Accepted'),
+    )
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    username = models.CharField(max_length=100, unique=False, null=True, blank=True)
     first_login = models.DateTimeField(null=True, blank=True)
     last_refresh = models.DateTimeField(null=True, blank=True)
      
-    email = models.CharField(max_length=255, null=True, blank=True)
+    email = models.CharField(max_length=255)
     email_code = models.CharField(max_length=500, null=True, blank=True)
     email_code_time = models.DateTimeField(null=True, blank=True)
     email_code_is_valid = models.BooleanField(default=False)
     email_verified = models.BooleanField(default=False)
 
-    phone_number = PhoneNumberField(null=True, blank=True)
+    phone_number = PhoneNumberField()
     phone_number_verified = models.BooleanField(default=False)
-
+    phone_number_code = models.CharField(max_length=500, null=True, blank=True)
+    phone_number_code_time = models.DateTimeField(null=True, blank=True)
+    phone_number_code_is_valid = models.BooleanField(default=False)
+    
+    password = models.CharField(max_length=128, null=True, blank=True)
     reset_password_code = models.CharField(max_length=500, null=True, blank=True)
     reset_password_code_time = models.DateTimeField(null=True, blank=True)
     reset_password_code_is_valid = models.BooleanField(default=False)
 
-    first_name = models.CharField(max_length=150, null=True, blank=True)
-    last_name = models.CharField(max_length=150, null=True, blank=True)
+    id_image = models.ImageField(max_length=500, null=True, blank=True, upload_to=user_id_image_path)
+    paperwork_image = models.ImageField(max_length=500, null=True, blank=True, upload_to=user_paperwork_path)
+
+    is_active = models.BooleanField(default=True)
     language_code = models.CharField(max_length=10, null=True, blank=True)
 
     is_admin = models.BooleanField(default=False)
+    is_provider = models.BooleanField(default=False)
+    is_customer = models.BooleanField(default=True)
+
+
+    status_as_provider = models.IntegerField(choices=STATUS_AS_PROVIDER_CHOICES, default=STATUS_AS_PROVIDER_NOT)
+    rejection_message = models.TextField(null=True, blank=True)    
+
+    stats_as_provider_checked_by = models.PositiveIntegerField(choices=STATUS_AS_PROVIDER_CHECKED_BY_CHOICES, default=STATUS_AS_PROVIDER_CHECKED_BY_NO_ONE)
+
 
     objects = UserManager()
     USERNAME_FIELD = 'id'
     REQUIRED_FIELDS = []
+
+    username = None
+    first_name = None
+    last_name = None
+    is_staff = None
 
     def __str__(self) -> str:
         return f'({self.id} - {self.email} - {self.phone_number})'

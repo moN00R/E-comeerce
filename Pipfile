@@ -15,7 +15,6 @@ fcm-django = "*"
 django-cors-headers = "*"
 django-seeding = "*"
 django-redis = "*"
-mysqlclient = "*"
 python-decouple = "*"
 djangorestframework-simplejwt = "*"
 twilio = "*"
@@ -26,8 +25,10 @@ django-simple-history = "*"
 django-safedelete = "*"
 django-modeltranslation = "*"
 django-apscheduler = "*"
+pandas = '*'
+mysqlclient = "*"
 
 [dev-packages]
 
 [requires]
-python_version = "3.10"
+python_version = "3.12"

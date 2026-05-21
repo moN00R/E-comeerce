@@ -10,9 +10,11 @@ class AuthUserSerializer(serializers.ModelSerializer):
             'id',
             
             'is_active',
-            'is_staff',
             'is_superuser',
             'is_admin',
+            'is_provider',
+            'is_customer',
+            
 
             'date_joined',
             'first_login',
@@ -25,10 +27,11 @@ class AuthUserSerializer(serializers.ModelSerializer):
             'phone_number',
             'phone_number_verified',
 
-            'first_name',
-            'last_name',
-            'language_code',
+            'id_image',
+            'paperwork_image',
 
+            'language_code',
+            
             'groups',
             'all_permissions_full_names',
         )

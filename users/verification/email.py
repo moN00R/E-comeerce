@@ -16,7 +16,7 @@ def generate_email_verification_code():
 
 def _send_verification_code_email_message(name, code, to_email):
     send_mail(
-        subject='Project_Name Email Verification Code', 
+        subject='E-commerce Email Verification Code', 
         html_message=render_to_string('verification_code_email.html', { 'name': name, 'verification_code': code }),
         from_email=settings.EMAIL_HOST_USER,
         recipient_list=[to_email],

@@ -43,3 +43,8 @@ def validate_user_code(user: User, code_name, code):
 
     if not check_password(code, user_code):
         raise ValidationError(_('Invalid Code.'))
+
+
+def validate_provider_documents(user: User):
+    if not user.id_image or not user.paperwork_image:
+        raise ValidationError(_('Please Provide The Required Documents.'))

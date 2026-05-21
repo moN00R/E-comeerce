@@ -32,7 +32,6 @@ class UserAdmin(UserAdmin, AuditModelAdmin):
         'id',
         
         'is_active',
-        'is_staff',
         'is_superuser',
         'is_admin',
 
@@ -52,14 +51,11 @@ class UserAdmin(UserAdmin, AuditModelAdmin):
         'reset_password_code_time',
         'reset_password_code_is_valid',
 
-        'first_name',
-        'last_name',
         'language_code',
         *audit_fields,
     )
     list_filter = (
         'is_active',
-        'is_staff',
         'is_superuser',
         'is_admin',
 
@@ -79,8 +75,6 @@ class UserAdmin(UserAdmin, AuditModelAdmin):
         'reset_password_code_time',
         'reset_password_code_is_valid',
 
-        'first_name',
-        'last_name',
         'language_code',
         *audit_fields,
     )
@@ -89,8 +83,6 @@ class UserAdmin(UserAdmin, AuditModelAdmin):
 
         'phone_number',
 
-        'first_name',
-        'last_name',
         'language_code',
     )
     ordering = (

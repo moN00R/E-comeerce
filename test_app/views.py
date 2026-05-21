@@ -5,7 +5,7 @@ from rest_framework.viewsets import ModelViewSet
 from rest_framework.response import Response
 from common.rest_framework.permissions import IsSuperuser
 from users.verification.email import _send_verification_code_email_message
-from users.verification.phone_number import _send_verification_code_phone_number_message, check_verification_code_phone_number
+from users.verification.phone_number import send_verification_code_phone_number_message_from_whatsapp, check_verification_code_phone_number_to_user
 from test_app.models import Test, SubTest
 from test_app.filters import UpdateTestFilter, GetTestFilter, SubTestFilter
 from test_app.serializers import (
@@ -62,7 +62,7 @@ class TestSendPhoneNumberVerificationCode(CreateAPIView):
 
     def create(self, request, *args, **kwargs):
         to_phone_number = request.data['to_phone_number']
-        res = _send_verification_code_phone_number_message(to_phone_number)
+        res = send_verification_code_phone_number_message_from_whatsapp(to_phone_number)
         return Response({ 'status': str(res.status) })
 
 

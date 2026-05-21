@@ -7,48 +7,74 @@ from rest_framework.exceptions import ValidationError, AuthenticationFailed
 from rest_framework_simplejwt.tokens import RefreshToken
 from users.models import User
 from users.validators import validate_user, validate_user_code
-from users.methods import get_tokens
+from users.methods import get_tokens, provider_status
 from users.serializers.auth.base import AuthUserSerializer
 from users.verification.email import send_verification_code_email_message_to_user
 from users.verification.phone_number import send_verification_code_phone_number_message_to_user
-
+from users.verification.documents import virifiy_documents_by_ai
 
 class SignUpSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = (
-            'password',
             'email', 
-            'phone_number',
-
-            'first_name',
-            'last_name',
+            'phone_number',            
+            'password', # check implement the way if the provider want to login with password
+            
+            'is_customer',
+            'is_provider',
+            
             'language_code',
         )
 
     def validate(self, attrs):
         validated_data = super().validate(attrs)
-        validate_password(validated_data['password'])
+
+        if validated_data['is_provider'] == True and not validated_data['password']:
+            raise ValidationError(_('Password is required for provider.'))
+        
+        if validated_data['password']:
+            validate_password(validated_data['password'])
+            validated_data['password'] = make_password(validated_data['password'])
+
         user:User = User.objects.create_user(**validated_data)
-        if user.email:
-            send_verification_code_email_message_to_user(user)
+        if user.is_provider:
+            user.status_as_provider = User.STATUS_AS_PROVIDER_NEW
+            user.save()
         if user.phone_number:
             send_verification_code_phone_number_message_to_user(user)
         return AuthUserSerializer(user, context=self.context).data
 
 
-class UpdateProfileSerializer(serializers.ModelSerializer):
+class ProviderUploadDocumentsSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = (
-            'id',
-            'first_name',
-            'last_name',
+            'id_image',
+            'paperwork_image',            
+            
             'language_code',
         )
-    
-    def to_representation(self, user):
-        return AuthUserSerializer(user, context=self.context).data
+
+    def validate(self, attrs):
+
+        if not attrs.get('id_image') or not attrs.get('paperwork_image'):
+            raise ValidationError(_(' Id image and paperwork image is required.'))
+
+        user = self.context['request'].user
+        user.id_image = attrs.get('id_image')
+        user.paperwork_image = attrs.get('paperwork_image')
+        user.save()
+
+        virifiy_documents_by_ai() 
+        return super().validate(attrs)
+
+    def to_representation(self, instance):
+        ret = AuthUserSerializer(instance, context=self.context).data
+        extra_data = provider_status(instance)
+        ret.update(extra_data)
+        return ret
+
 
 
 class RefreshSerializer(serializers.Serializer):

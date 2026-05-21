@@ -14,6 +14,8 @@ class GetFullUserSerializer(serializers.ModelSerializer):
             
             'is_active',
             'is_admin',
+            'is_provider',
+            'is_customer',
 
             'date_joined',
             'first_login',
@@ -28,11 +30,13 @@ class GetFullUserSerializer(serializers.ModelSerializer):
             'phone_number',
             'phone_number_verified',
 
-            'reset_password_code_time',
-            'reset_password_code_is_valid',
+            'id_image',
+            'paperwork_image',
 
-            'first_name',
-            'last_name',
+            'status_as_provider',
+            'stats_as_provider_checked_by',
+            'rejection_message',
+
             'language_code',
 
             'user_permissions',
@@ -62,8 +66,7 @@ class UpdateFullUserSerializer(serializers.ModelSerializer):
             'phone_number',
             'phone_number_verified',
 
-            'first_name',
-            'last_name',
+            'status_as_provider',
             'language_code',
 
             'user_permissions',
@@ -72,7 +75,8 @@ class UpdateFullUserSerializer(serializers.ModelSerializer):
     
     def validate(self, attrs):
         validated_data = super().validate(attrs)
-        
+        user = self.context['request'].user
+
         password = validated_data.pop('password', None)
         email = validated_data.pop('email', None)
         
@@ -80,7 +84,10 @@ class UpdateFullUserSerializer(serializers.ModelSerializer):
             validated_data['password'] = make_password(password)
         if email:
             validated_data['email'] = User.objects.normalize_email(email)
-        
+
+        if validated_data.get('status_as_provider') != user.status_as_provider:
+            validated_data['stats_as_provider_checked_by'] = User.STATUS_AS_PROVIDER_CHECKED_BY_ADMIN
+            user.save()
         return validated_data
     
     def to_representation(self, instance):

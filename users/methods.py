@@ -12,7 +12,14 @@ def save_user(user: User, save: bool):
         user.save()
 
 
-def get_tokens(user: User, save: bool = True):
+def provider_status(user: User):
+     return {
+        'status_as_provider': user.status_as_provider,
+        'rejection_message':user.rejection_message
+     }
+
+
+def get_tokens(user: User, save: bool = False):
     user.last_refresh = timezone.now()
     save_user(user, save)
     refresh = TokenObtainPairSerializer.get_token(user)
@@ -22,15 +29,15 @@ def get_tokens(user: User, save: bool = True):
     }
 
 
-def login(user: User, save: bool = True):
+def login(user: User, save: bool = False):
     user.first_login = user.first_login if user.first_login else timezone.now()
     user.last_login = timezone.now()
     tokens = get_tokens(user, False)
-    save_user(user, save)
+    save_user(user, True)
     return tokens
 
 
-def verify(user: User, save: bool = True):
+def verify(user: User, save: bool = False):
     reset_password_code = generate_code(20)
     user.reset_password_code = make_password(reset_password_code)
     user.reset_password_code_time = timezone.now()
@@ -41,7 +48,7 @@ def verify(user: User, save: bool = True):
     }
 
 
-def verify_email(user: User, save: bool = True):
+def verify_email(user: User, save: bool = False):
     tokens = login(user, False)
     reset_password_code = verify(user, False)
     user.email_code_is_valid = False
@@ -53,14 +60,15 @@ def verify_email(user: User, save: bool = True):
     }
 
 
-def verify_phone_number(user: User, save: bool = True):
+def verify_phone_number(user: User, save: bool = False):
     tokens = login(user, False)
-    reset_password_code = verify(user, False)
     user.phone_number_verified = True
-    save_user(user, save)
+    if user.is_provider and user.status_as_provider != User.STATUS_AS_PROVIDER_ACCEPTED:
+            user.phone_number_code_is_valid = True
+    user.phone_number_code_is_valid = False
+    save_user(user, True)
     return {
         **tokens, 
-        **reset_password_code,
     }
 
 

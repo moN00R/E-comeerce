@@ -4,13 +4,12 @@ from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from users.models import User
-from users.validators import validate_phone_number_login
-from users.methods import login, verify_phone_number
+from users.validators import validate_phone_number_login, validate_user_code, validate_provider_documents
+from users.methods import login, verify_phone_number, provider_status
 from users.serializers.auth.base import AuthUserSerializer
-from users.common_error_messages import NOT_REGISTERED_USER, INCORRECT_LOGIN_DATA, INVALID_CODE
+from users.common_error_messages import INCORRECT_LOGIN_DATA, NOT_REGISTERED_USER
 from users.verification.phone_number import (
     send_verification_code_phone_number_message_to_user,
-    check_verification_code_phone_number_to_user,
 )
 
 
@@ -48,17 +47,18 @@ class VerifyPhoneNumberSerializer(serializers.Serializer):
         validated_data = super().validate(attrs)
         user = get_object_or_404(User, phone_number=validated_data['phone_number'])
         validate_phone_number_login(user)
-        if not check_verification_code_phone_number_to_user(user, validated_data['code']):
-            raise ValidationError(INVALID_CODE)
-        
+        validate_user_code(user, 'phone_number_code', validated_data['code'])        
+        extra_data = verify_phone_number(user)
         ret = AuthUserSerializer(user, context=self.context).data
-        ret.update(verify_phone_number(user))
+        ret.update({
+            **extra_data, 
+            **provider_status(user)})
         return ret
 
 
 class PhoneNumberLogInSerializer(serializers.Serializer):
     phone_number = serializers.CharField()
-    password = serializers.CharField()
+    password = serializers.CharField(required=False) # check implement the way if the provider want to login with password
 
     def validate(self, attrs):
         validated_data = super().validate(attrs)
@@ -70,12 +70,19 @@ class PhoneNumberLogInSerializer(serializers.Serializer):
         
         validate_phone_number_login(user)
         
-        if not check_password(validated_data['password'], user.password):
-            raise ValidationError(INCORRECT_LOGIN_DATA)
-
+        if user.is_provider and not validated_data.get('password'):
+            raise ValidationError(_('Password is required for provider.'))
+        
+        if validated_data.get('password'):
+            if not check_password(validated_data['password'], user.password):
+                raise ValidationError(INCORRECT_LOGIN_DATA)
+            
+        extra_data = login(user)
         ret = AuthUserSerializer(user, context=self.context).data
         if user.phone_number_verified:
-            ret.update(login(user))
+            ret.update(extra_data)
         else:
             send_verification_code_phone_number_message_to_user(user)
+        if user.is_provider:
+            ret.update(provider_status(user))
         return ret
