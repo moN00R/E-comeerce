@@ -1,5 +1,6 @@
 from django.conf import settings
 from rest_framework.exceptions import NotAcceptable
+from django.core.exceptions import ValidationError
 
 # -------------------------------------------------------------------------------------------------
 
@@ -20,13 +21,13 @@ OS_TYPE_VALUES = (
 )
 
 # -------------------------------------------------------------------------------------------------
-
-APP_TYPE_ADMIN = 1 # "Admin",
-APP_TYPE_USER = 2 # "User",
+# we should use it to with the signup and login header reuqest (and other endpoints if need it)
+APP_TYPE_PROVIDER = 1 # "Provider",
+APP_TYPE_CUSTOMER = 2 # "User",
 
 APP_TYPE_VALUES = (
-    APP_TYPE_ADMIN,
-    APP_TYPE_USER,
+    APP_TYPE_PROVIDER,
+    APP_TYPE_CUSTOMER,
 )
 
 # -------------------------------------------------------------------------------------------------
@@ -76,8 +77,18 @@ def validate_app_version(value: str) -> None:
 
 def validate_and_coordinate_request_headers(request):
     headers = request.headers
-    request.os_type = validate_os_type(headers.get('os-type'))
+    # request.os_type = validate_os_type(headers.get('os-type'))
     request.app_type = validate_app_type(headers.get('app-type'))
-    request.app_version = validate_app_version(headers.get('app-version'))
+    # request.app_version = validate_app_version(headers.get('app-version'))
     
 # -------------------------------------------------------------------------------------------------
+
+def get_app_type(request):
+
+    app_type = request.headers.get('app-type')
+    app_type = int(app_type)
+    if not app_type:
+        raise ValidationError(('app-type header is required.'))
+    
+    validate_app_type(app_type)
+    return app_type

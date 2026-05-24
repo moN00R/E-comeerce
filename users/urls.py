@@ -43,7 +43,7 @@ urlpatterns = router.urls + [
     # path('verify-email/', VerifyEmailView.as_view(), name='verify-email'),
     path('email-login/', EmailLogInView.as_view(), name='email-login'),
     
-    path('change-phone-number/', ChangePhoneNumberView.as_view(), name='change-phone-number'),
+    # path('change-phone-number/', ChangePhoneNumberView.as_view(), name='change-phone-number'),
     path('send-phone-number-verification-code/', SendPhoneNumberVerificationCodeView.as_view(), name='send-phone-number-verification-code'),
     path('verify-phone-number/', VerifyPhoneNumberView.as_view(), name='verify-phone-number'),
     path('phone-number-login/', PhoneNumberLogInView.as_view(), name='phone-number-login'),

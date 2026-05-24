@@ -32,7 +32,8 @@ def send_verification_code_phone_number_message_to_user(user: User):
     user.phone_number_code_time = timezone.now()
     user.phone_number_code_is_valid = True
     user.save()
-    send_verification_code_phone_number_message_from_whatsapp(user.phone_number, f"Your verification code is: {code}")
+    if not config('ACCEPT_ANY_CODE_WHEN_TWILIO_IS_OFF'):
+        send_verification_code_phone_number_message_from_whatsapp(user.phone_number, f"Your verification code is: {code}")
 
 
 def check_verification_code_phone_number(to_phone_number, code):

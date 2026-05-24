@@ -34,6 +34,7 @@ structure_app_patterns = [
     path('backup/', include('backup.urls')),
     path('test-app/', include('test_app.urls')),
     path('users/', include('users.urls')),
+    path('user-profile/', include('user_profile.urls')),
     path('system-info/', include('system_info.urls')),
     path('feedback/', include('feedback.urls')),
 ]

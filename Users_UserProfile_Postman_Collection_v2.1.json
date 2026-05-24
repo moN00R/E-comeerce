@@ -1,0 +1,557 @@
+{
+  "info": {
+    "name": "Django REST API - Users & UserProfile",
+    "description": "Postman collection for users and user_profile endpoints in the Django REST Framework project.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.0.0"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Signup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@example.com\",\n  \"phone_number\": \"+201001234567\",\n  \"is_customer\": true,\n  \"is_provider\": false,\n  \"language_code\": \"en\"\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/signup/", "host": ["{{base_url}}"], "path": ["api", "users", "signup"]},
+            "description": "Create a new user account. Use is_provider=true for provider signup."
+          },
+          "response": [
+            {
+              "name": "Signup Success",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"code\": null,\n  \"message\": \"Success.\",\n  \"error_field\": null,\n  \"results\": {\n    \"id\": \"uuid\",\n    \"is_active\": true,\n    \"is_superuser\": false,\n    \"is_admin\": false,\n    \"is_provider\": false,\n    \"is_customer\": true,\n    \"email\": \"customer@example.com\",\n    \"email_verified\": false,\n    \"phone_number\": \"+201001234567\",\n    \"phone_number_verified\": false\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Email Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@example.com\",\n  \"password\": \"YourPassword123\"\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/email-login/", "host": ["{{base_url}}"], "path": ["api", "users", "email-login"]},
+            "description": "Login with email and password. Returns user data and JWT tokens if verified."
+          },
+          "response": [
+            {
+              "name": "Login Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"code\": null,\n  \"message\": \"Success.\",\n  \"error_field\": null,\n  \"results\": {\n    \"access\": \"eyJhbGciOiJ...\",\n    \"refresh\": \"eyJhbGciOiJ...\",\n    \"email_verified\": true\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Phone Number Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone_number\": \"+201001234567\"\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/phone-number-login/", "host": ["{{base_url}}"], "path": ["api", "users", "phone-number-login"]},
+            "description": "Login with phone number. If unverified, sends verification code; if verified, returns JWT tokens."
+          },
+          "response": [
+            {
+              "name": "Phone Login Partial",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"code\": null,\n  \"message\": \"Success.\",\n  \"error_field\": null,\n  \"results\": {\n    \"phone_number_verified\": false\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Send Phone Verification Code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone_number\": \"+201001234567\"\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/send-phone-number-verification-code/", "host": ["{{base_url}}"], "path": ["api", "users", "send-phone-number-verification-code"]},
+            "description": "Request a verification code for phone login."
+          },
+          "response": [
+            {
+              "name": "Verification Sent",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"code\": null,\n  \"message\": \"Success.\",\n  \"error_field\": null,\n  \"results\": {}\n}"
+            }
+          ]
+        },
+        {
+          "name": "Verify Phone Number",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone_number\": \"+201001234567\",\n  \"code\": \"123456\"\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/verify-phone-number/", "host": ["{{base_url}}"], "path": ["api", "users", "verify-phone-number"]},
+            "description": "Verify the phone number using the SMS code and return JWT tokens."
+          },
+          "response": [
+            {
+              "name": "Verify Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"code\": null,\n  \"message\": \"Success.\",\n  \"results\": {\n    \"access\": \"eyJhbGciOiJ...\",\n    \"refresh\": \"eyJhbGciOiJ...\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refresh_token}}\"\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/refresh/", "host": ["{{base_url}}"], "path": ["api", "users", "refresh"]},
+            "description": "Refresh the JWT access token using the refresh token."
+          },
+          "response": [
+            {
+              "name": "Refresh Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"code\": null,\n  \"message\": \"Success.\",\n  \"results\": {\n    \"access\": \"eyJhbGciOiJ...\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Verification",
+      "item": [
+        {
+          "name": "Provider Upload Documents",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {"key": "phone_number", "value": "+201001234567", "type": "text"},
+                {"key": "id_image", "type": "file", "src": "/path/to/id_image.jpg"},
+                {"key": "paperwork_image", "type": "file", "src": "/path/to/paperwork.jpg"}
+              ]
+            },
+            "url": {"raw": "{{base_url}}/api/users/upload-documents/", "host": ["{{base_url}}"], "path": ["api", "users", "upload-documents"]},
+            "description": "Upload provider verification documents. Uses phone_number to look up the user."
+          },
+          "response": [
+            {
+              "name": "Upload Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"code\": null,\n  \"message\": \"Success.\",\n  \"results\": {}\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "url": {"raw": "{{base_url}}/api/users/users/?page=1&page_size=20", "host": ["{{base_url}}"], "path": ["api", "users", "users"], "query": [{"key": "page", "value": "1"}, {"key": "page_size", "value": "20"}]},
+            "description": "List users. Requires admin permissions."
+          },
+          "response": [
+            {
+              "name": "List Success",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"code\": null,\n  \"message\": \"Success.\",\n  \"results\": {\n    \"count\": 1,\n    \"results\": [{\n      \"id\": \"uuid\",\n      \"email\": \"customer@example.com\",\n      \"is_provider\": false\n    }]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"newuser@example.com\",\n  \"phone_number\": \"+201002345678\",\n  \"password\": \"Password123!\",\n  \"is_customer\": true,\n  \"is_provider\": false\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/users/", "host": ["{{base_url}}"], "path": ["api", "users", "users"]},
+            "description": "Create a new user. Requires admin permissions."
+          }
+        },
+        {
+          "name": "Get User",
+          "request": {
+            "method": "GET",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "url": {"raw": "{{base_url}}/api/users/users/{{user_id}}/", "host": ["{{base_url}}"], "path": ["api", "users", "users", "{{user_id}}"]},
+            "description": "Retrieve a single user by ID. Requires admin permissions."
+          }
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"updated@example.com\",\n  \"phone_number\": \"+201009876543\",\n  \"is_active\": true\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/users/{{user_id}}/", "host": ["{{base_url}}"], "path": ["api", "users", "users", "{{user_id}}"]},
+            "description": "Update a user by ID. Requires admin permissions."
+          }
+        },
+        {
+          "name": "Partial Update User",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"NewFirstName\"\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/users/{{user_id}}/", "host": ["{{base_url}}"], "path": ["api", "users", "users", "{{user_id}}"]},
+            "description": "Partially update a user by ID. Requires admin permissions."
+          }
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "url": {"raw": "{{base_url}}/api/users/users/{{user_id}}/", "host": ["{{base_url}}"], "path": ["api", "users", "users", "{{user_id}}"]},
+            "description": "Delete (soft delete) a user by ID. Requires admin permissions."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Groups",
+      "item": [
+        {
+          "name": "List Groups",
+          "request": {
+            "method": "GET",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "url": {"raw": "{{base_url}}/api/users/groups/?page=1&page_size=20", "host": ["{{base_url}}"], "path": ["api", "users", "groups"], "query": [{"key": "page", "value": "1"}, {"key": "page_size", "value": "20"}]},
+            "description": "List groups. Requires admin permissions."
+          }
+        },
+        {
+          "name": "Create Group",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Premium Users\",\n  \"permissions\": [1, 2, 3]\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/groups/", "host": ["{{base_url}}"], "path": ["api", "users", "groups"]},
+            "description": "Create a new group. Requires admin permissions."
+          }
+        },
+        {
+          "name": "Get Group",
+          "request": {
+            "method": "GET",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "url": {"raw": "{{base_url}}/api/users/groups/{{group_id}}/", "host": ["{{base_url}}"], "path": ["api", "users", "groups", "{{group_id}}"]},
+            "description": "Retrieve a group by ID. Requires admin permissions."
+          }
+        },
+        {
+          "name": "Update Group",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Premium Providers\",\n  \"permissions\": [1, 2, 3, 4]\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/groups/{{group_id}}/", "host": ["{{base_url}}"], "path": ["api", "users", "groups", "{{group_id}}"]},
+            "description": "Update a group by ID. Requires admin permissions."
+          }
+        },
+        {
+          "name": "Partial Update Group",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Group Name\"\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/users/groups/{{group_id}}/", "host": ["{{base_url}}"], "path": ["api", "users", "groups", "{{group_id}}"]},
+            "description": "Partially update a group by ID. Requires admin permissions."
+          }
+        },
+        {
+          "name": "Delete Group",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "url": {"raw": "{{base_url}}/api/users/groups/{{group_id}}/", "host": ["{{base_url}}"], "path": ["api", "users", "groups", "{{group_id}}"]},
+            "description": "Delete a group by ID. Requires admin permissions."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Permissions",
+      "item": [
+        {
+          "name": "List Permissions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "url": {"raw": "{{base_url}}/api/users/permissions/?page=1&page_size=50", "host": ["{{base_url}}"], "path": ["api", "users", "permissions"], "query": [{"key": "page", "value": "1"}, {"key": "page_size", "value": "50"}]},
+            "description": "List permissions. Requires admin permissions."
+          }
+        },
+        {
+          "name": "Get Permission",
+          "request": {
+            "method": "GET",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "url": {"raw": "{{base_url}}/api/users/permissions/{{permission_id}}/", "host": ["{{base_url}}"], "path": ["api", "users", "permissions", "{{permission_id}}"]},
+            "description": "Retrieve a permission by ID. Requires admin permissions."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profile",
+      "item": [
+        {
+          "name": "Create Profile",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"John\",\n  \"last_name\": \"Doe\",\n  \"gender\": 1,\n  \"address\": \"123 Main Road\",\n  \"birth_date\": \"1990-01-01\"\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/user-profile/profile/", "host": ["{{base_url}}"], "path": ["api", "user-profile", "profile"]},
+            "description": "Create the authenticated user's profile."
+          }
+        },
+        {
+          "name": "Get My Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "url": {"raw": "{{base_url}}/api/user-profile/profile/", "host": ["{{base_url}}"], "path": ["api", "user-profile", "profile"]},
+            "description": "Retrieve the authenticated user's profile."
+          }
+        },
+        {
+          "name": "Update My Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Jane\",\n  \"last_name\": \"Smith\",\n  \"gender\": 2,\n  \"address\": \"456 Elm Street\",\n  \"user\": {\n    \"email\": \"customer@example.com\"\n  }\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/user-profile/profile/", "host": ["{{base_url}}"], "path": ["api", "user-profile", "profile"]},
+            "description": "Update the authenticated user's profile. Can include user nested fields for email or phone updates."
+          }
+        },
+        {
+          "name": "Patch My Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address\": \"789 Oak Avenue\"\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/user-profile/profile/", "host": ["{{base_url}}"], "path": ["api", "user-profile", "profile"]},
+            "description": "Partially update the authenticated user's profile."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin Profile",
+      "item": [
+        {
+          "name": "List Profiles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "url": {"raw": "{{base_url}}/api/user-profile/admin-profile/?page=1&page_size=20", "host": ["{{base_url}}"], "path": ["api", "user-profile", "admin-profile"], "query": [{"key": "page", "value": "1"}, {"key": "page_size", "value": "20"}]},
+            "description": "Admin list all user profiles. Requires admin authorization."
+          }
+        },
+        {
+          "name": "Create Profile (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Admin\",\n  \"last_name\": \"User\",\n  \"gender\": 1,\n  \"address\": \"100 Admin Blvd\",\n  \"birth_date\": \"1985-05-20\",\n  \"user\": {\n    \"id\": \"{{user_id}}\"\n  }\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/user-profile/admin-profile/", "host": ["{{base_url}}"], "path": ["api", "user-profile", "admin-profile"]},
+            "description": "Admin create a new user profile."
+          }
+        },
+        {
+          "name": "Get Profile (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "url": {"raw": "{{base_url}}/api/user-profile/admin-profile/{{profile_id}}/", "host": ["{{base_url}}"], "path": ["api", "user-profile", "admin-profile", "{{profile_id}}"]},
+            "description": "Admin retrieve a profile by ID."
+          }
+        },
+        {
+          "name": "Update Profile (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"AdminUpdated\",\n  \"last_name\": \"User\",\n  \"gender\": 2,\n  \"address\": \"101 Admin Road\",\n  \"birth_date\": \"1980-10-10\",\n  \"user\": {\n    \"id\": \"{{user_id}}\"\n  }\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/user-profile/admin-profile/{{profile_id}}/", "host": ["{{base_url}}"], "path": ["api", "user-profile", "admin-profile", "{{profile_id}}"]},
+            "description": "Admin update a profile by ID."
+          }
+        },
+        {
+          "name": "Patch Profile (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{access_token}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address\": \"102 Admin Street\"\n}"
+            },
+            "url": {"raw": "{{base_url}}/api/user-profile/admin-profile/{{profile_id}}/", "host": ["{{base_url}}"], "path": ["api", "user-profile", "admin-profile", "{{profile_id}}"]},
+            "description": "Admin partially update a profile by ID."
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {"key": "base_url", "value": "http://localhost:8000", "type": "string"},
+    {"key": "access_token", "value": "", "type": "string"},
+    {"key": "refresh_token", "value": "", "type": "string"},
+    {"key": "user_id", "value": "", "type": "string"},
+    {"key": "group_id", "value": "", "type": "string"},
+    {"key": "permission_id", "value": "", "type": "string"},
+    {"key": "profile_id", "value": "", "type": "string"}
+  ]
+}

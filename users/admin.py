@@ -4,7 +4,7 @@ from django.contrib.auth.models import Permission, Group
 from common.audit.admin import AuditModelAdmin
 from common.audit.variables import audit_fields
 from users.models import User
-from users.forms import CustomAuthenticationForm
+from users.forms import CustomAuthenticationForm, CustomUserCreationForm
 from users.methods import get_permission_full_name
 
 
@@ -13,6 +13,7 @@ admin.site.login_form = CustomAuthenticationForm
 
 @admin.register(User)
 class UserAdmin(UserAdmin, AuditModelAdmin):
+    add_form = CustomUserCreationForm
     fieldsets = None
     add_fieldsets = (
         (
@@ -21,9 +22,21 @@ class UserAdmin(UserAdmin, AuditModelAdmin):
                 "classes": ("wide",),
                 "fields": (
                     "email",
+                    "email_verified",
+
                     "phone_number",
+                    "phone_number_verified",
+                    
+                    "id_image",
+                    "paperwork_image",
+                    
+                    "is_provider",
+                    
                     "password1",
                     "password2",
+
+                    "is_admin",
+                    "is_staff",
                 ),
             },
         ),

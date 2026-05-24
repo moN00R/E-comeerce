@@ -30,6 +30,10 @@ class AuthUserSerializer(serializers.ModelSerializer):
             'id_image',
             'paperwork_image',
 
+            'status_as_provider',
+            'stats_as_provider_checked_by',
+            'rejection_message',
+
             'language_code',
             
             'groups',

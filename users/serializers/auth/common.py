@@ -2,79 +2,186 @@ from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.hashers import check_password, make_password
+from common.rest_framework.headers import get_app_type, APP_TYPE_PROVIDER, APP_TYPE_CUSTOMER
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError, AuthenticationFailed
 from rest_framework_simplejwt.tokens import RefreshToken
 from users.models import User
 from users.validators import validate_user, validate_user_code
-from users.methods import get_tokens, provider_status
+from users.methods import get_tokens, provider_status, login
 from users.serializers.auth.base import AuthUserSerializer
-from users.verification.email import send_verification_code_email_message_to_user
 from users.verification.phone_number import send_verification_code_phone_number_message_to_user
-from users.verification.documents import virifiy_documents_by_ai
+from users.verification.documents import virifiy_documents_by_ai # need to implement 
+
 
 class SignUpSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
+
         fields = (
-            'email', 
-            'phone_number',            
-            'password', # check implement the way if the provider want to login with password
-            
-            'is_customer',
-            'is_provider',
-            
-            'language_code',
+            'email',
+            'phone_number',
+            'password',
         )
 
+        extra_kwargs = {
+            'password': {
+                'required': False,
+                'write_only': True,
+            },
+
+            'phone_number': {
+                'validators': [],
+            },
+
+            'email': {
+                'validators': [],
+            }
+        }
+
     def validate(self, attrs):
+
         validated_data = super().validate(attrs)
 
-        if validated_data['is_provider'] == True and not validated_data['password']:
-            raise ValidationError(_('Password is required for provider.'))
+        request = self.context['request']
         
-        if validated_data['password']:
-            validate_password(validated_data['password'])
-            validated_data['password'] = make_password(validated_data['password'])
+        app_type = get_app_type(request)
 
-        user:User = User.objects.create_user(**validated_data)
-        if user.is_provider:
-            user.status_as_provider = User.STATUS_AS_PROVIDER_NEW
-            user.save()
-        if user.phone_number:
+        phone_number = validated_data.get('phone_number')
+        email = validated_data.get('email')
+        password = validated_data.get('password')
+
+        user = User.objects.filter(phone_number=phone_number).first()
+        # NEW USER
+        if not user:
+
+            # PROVIDER SIGNUP
+            print(app_type == APP_TYPE_PROVIDER)
+            if app_type == APP_TYPE_PROVIDER:
+                if not password:
+                    raise ValidationError(_('Password is required for provider.'))
+
+                validate_password(password)
+
+                user = User.objects.create_user(
+                    email=email,
+                    phone_number=phone_number,
+                    password=password,
+                    is_provider=True,
+                    status_as_provider=User.STATUS_AS_PROVIDER_NEW,
+                )
+
+            # CUSTOMER SIGNUP
+            elif app_type == APP_TYPE_CUSTOMER:
+
+                if password:
+                    raise ValidationError(_('Password is not allowed for customer.'))
+
+                user = User.objects.create_user(email=email,phone_number=phone_number,)
+
             send_verification_code_phone_number_message_to_user(user)
-        return AuthUserSerializer(user, context=self.context).data
+
+            return AuthUserSerializer(user,context=self.context).data
+
+        # EXISTING USER
+
+        # send verification again if needed
+        if not user.phone_number_verified:
+            send_verification_code_phone_number_message_to_user(user)
+
+        # CUSTOMER -> PROVIDER
+        if (app_type == APP_TYPE_PROVIDER and not user.is_provider):
+            if not password:
+                raise ValidationError(_('Password is required for provider.'))
+
+            validate_password(password)
+
+            user.set_password(password)
+            user.is_provider = True
+            user.status_as_provider = (User.STATUS_AS_PROVIDER_NEW)
+            user.save()
+
+            ret = AuthUserSerializer(user,context=self.context).data
+
+            ret.update(provider_status(user))
+
+            return ret
+
+        # PROVIDER ENTERING CUSTOMER APP
+
+        if (app_type == APP_TYPE_CUSTOMER and user.is_provider):
+
+            ret = AuthUserSerializer(user,context=self.context).data
+
+            if user.phone_number_verified:
+                ret.update(login(user))
+
+            if user.is_provider:
+                ret.update(provider_status(user))
+
+            return ret
+
+        # PROVIDER ALREADY EXISTS
+
+        if (app_type == APP_TYPE_PROVIDER and user.is_provider):
+            raise ValidationError(_('Provider account already exists.'))
+
+        raise ValidationError(_('User already exists.'))
 
 
 class ProviderUploadDocumentsSerializer(serializers.ModelSerializer):
+
     class Meta:
         model = User
         fields = (
+            'phone_number',
             'id_image',
-            'paperwork_image',            
-            
-            'language_code',
+            'paperwork_image',
         )
 
     def validate(self, attrs):
 
-        if not attrs.get('id_image') or not attrs.get('paperwork_image'):
-            raise ValidationError(_(' Id image and paperwork image is required.'))
+        phone_number = attrs.get('phone_number')
+        id_image = attrs.get('id_image')
+        paperwork_image = attrs.get('paperwork_image')
 
-        user = self.context['request'].user
-        user.id_image = attrs.get('id_image')
-        user.paperwork_image = attrs.get('paperwork_image')
-        user.save()
+        user = User.objects.filter(phone_number=phone_number).first()
 
-        virifiy_documents_by_ai() 
-        return super().validate(attrs)
+        if not user:
+            raise ValidationError(_('User with this phone number does not exist.'))
+        
+        if not user.is_provider:
+            raise ValidationError(_('This account is not a provider account.'))
 
-    def to_representation(self, instance):
-        ret = AuthUserSerializer(instance, context=self.context).data
-        extra_data = provider_status(instance)
-        ret.update(extra_data)
+        if not id_image or not paperwork_image:
+            raise ValidationError(_('Id image and paperwork image are required.'))
+
+        attrs['user_instance'] = user
+
+        return attrs
+
+    def update(self, instance, validated_data):
+
+        id_image = validated_data.get('id_image')
+        paperwork_image = validated_data.get('paperwork_image')
+
+        instance.id_image = id_image
+        instance.paperwork_image = paperwork_image
+        instance.status_as_provider = User.STATUS_AS_PROVIDER_NEW
+
+        instance.save()
+
+        virifiy_documents_by_ai() # should be implemented
+
+        instance.refresh_from_db()
+
+        return instance
+
+    def to_representation(self, user):
+        ret = AuthUserSerializer(user,context=self.context).data
+        ret.update(provider_status(user))
+
         return ret
-
 
 
 class RefreshSerializer(serializers.Serializer):

@@ -3,6 +3,7 @@ from django.contrib.auth.models import Permission
 from django.utils import timezone
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from common.code_generation import generate_code
+from common.rest_framework.headers import get_app_type, APP_TYPE_PROVIDER, APP_TYPE_CUSTOMER
 from translation.methods import get_languages_codes, get_default_language_code
 from users.models import User
 
@@ -60,11 +61,18 @@ def verify_email(user: User, save: bool = False):
     }
 
 
-def verify_phone_number(user: User, save: bool = False):
-    tokens = login(user, False)
+def verify_phone_number(user: User, request, save: bool = False):
+    tokens = {}
+    app_type = get_app_type(request)
+
+    if app_type == APP_TYPE_PROVIDER:
+        if user.id_image and user.paperwork_image and user.status_as_provider == User.STATUS_AS_PROVIDER_ACCEPTED:
+            tokens = login(user, False)
+    
+    elif app_type == APP_TYPE_CUSTOMER:
+        tokens = login(user, False)
+    
     user.phone_number_verified = True
-    if user.is_provider and user.status_as_provider != User.STATUS_AS_PROVIDER_ACCEPTED:
-            user.phone_number_code_is_valid = True
     user.phone_number_code_is_valid = False
     save_user(user, True)
     return {

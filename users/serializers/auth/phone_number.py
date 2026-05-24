@@ -1,17 +1,17 @@
 from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.hashers import check_password
 from django.shortcuts import get_object_or_404
+from common.rest_framework.headers import get_app_type, APP_TYPE_CUSTOMER, APP_TYPE_PROVIDER
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from users.models import User
-from users.validators import validate_phone_number_login, validate_user_code, validate_provider_documents
+from users.validators import validate_phone_number_login, validate_user_code
 from users.methods import login, verify_phone_number, provider_status
 from users.serializers.auth.base import AuthUserSerializer
 from users.common_error_messages import INCORRECT_LOGIN_DATA, NOT_REGISTERED_USER
 from users.verification.phone_number import (
     send_verification_code_phone_number_message_to_user,
 )
-
 
 class ChangePhoneNumberSerializer(serializers.ModelSerializer):
     class Meta:
@@ -48,7 +48,7 @@ class VerifyPhoneNumberSerializer(serializers.Serializer):
         user = get_object_or_404(User, phone_number=validated_data['phone_number'])
         validate_phone_number_login(user)
         validate_user_code(user, 'phone_number_code', validated_data['code'])        
-        extra_data = verify_phone_number(user)
+        extra_data = verify_phone_number(user, self.context['request'])
         ret = AuthUserSerializer(user, context=self.context).data
         ret.update({
             **extra_data, 
@@ -58,31 +58,65 @@ class VerifyPhoneNumberSerializer(serializers.Serializer):
 
 class PhoneNumberLogInSerializer(serializers.Serializer):
     phone_number = serializers.CharField()
-    password = serializers.CharField(required=False) # check implement the way if the provider want to login with password
+    password = serializers.CharField(required=False, allow_blank=True)
 
     def validate(self, attrs):
         validated_data = super().validate(attrs)
 
+        phone_number = validated_data.get('phone_number')
+        password = validated_data.get('password')
+
         try:
-            user = User.objects.get(phone_number=validated_data['phone_number'])
+            user = User.objects.get(phone_number=phone_number)
         except User.DoesNotExist:
             raise ValidationError(NOT_REGISTERED_USER)
-        
+
         validate_phone_number_login(user)
-        
-        if user.is_provider and not validated_data.get('password'):
-            raise ValidationError(_('Password is required for provider.'))
-        
-        if validated_data.get('password'):
-            if not check_password(validated_data['password'], user.password):
+        extra_data = {}
+
+        app_type = get_app_type(self.context['request'])
+
+        if app_type == APP_TYPE_PROVIDER:
+
+            if not user.is_provider:
+                raise ValidationError(_('This account is not a provider account.'))
+
+            if not password:
+                raise ValidationError(_('Password is required for provider login.'))
+
+            if not user.id_image or not user.paperwork_image:
+                raise ValidationError(
+                    _('Provider documents are incomplete.')
+                )
+
+            if user.status_as_provider != User.STATUS_AS_PROVIDER_ACCEPTED:
+                raise ValidationError(
+                    _('Provider account is not accepted yet.')
+                )
+
+            if not check_password(password, user.password):
                 raise ValidationError(INCORRECT_LOGIN_DATA)
-            
-        extra_data = login(user)
-        ret = AuthUserSerializer(user, context=self.context).data
-        if user.phone_number_verified:
-            ret.update(extra_data)
-        else:
+
+        elif app_type == APP_TYPE_CUSTOMER:
+
+            if not user.is_customer:
+                raise ValidationError(
+                    _('This account is not a customer account.')
+                )
+
+        if not user.phone_number_verified:
             send_verification_code_phone_number_message_to_user(user)
+        
+        else:
+            extra_data = login(user)
+
+        ret = AuthUserSerializer(
+            user,
+            context=self.context
+        ).data
+
+        ret.update(extra_data)
         if user.is_provider:
             ret.update(provider_status(user))
+
         return ret

@@ -5,7 +5,7 @@ from django.contrib.auth.hashers import make_password
 from phonenumber_field.modelfields import PhoneNumberField
 from safedelete.managers import SafeDeleteManager
 from common.audit.models import HistoricalAuditModel
-
+from common.model_fields.document import DocumentField
 
 def user_id_image_path(user, filname):
     return f'users/id_images/{user}_{filname}'
@@ -26,7 +26,7 @@ class UserManager(SafeDeleteManager, BaseUserManager):
     
     def create_superuser(self, **data):
         data['is_superuser'] = True
-        # data['is_staff'] = True
+        data['is_staff'] = True
         data['is_admin'] = True
         data['email_verified'] = True
         data['phone_number_verified'] = True
@@ -78,8 +78,8 @@ class User(AbstractUser, HistoricalAuditModel):
     reset_password_code_time = models.DateTimeField(null=True, blank=True)
     reset_password_code_is_valid = models.BooleanField(default=False)
 
-    id_image = models.ImageField(max_length=500, null=True, blank=True, upload_to=user_id_image_path)
-    paperwork_image = models.ImageField(max_length=500, null=True, blank=True, upload_to=user_paperwork_path)
+    id_image = DocumentField(max_length=500, null=True, blank=True, upload_to=user_id_image_path)
+    paperwork_image = DocumentField(max_length=500, null=True, blank=True, upload_to=user_paperwork_path)
 
     is_active = models.BooleanField(default=True)
     language_code = models.CharField(max_length=10, null=True, blank=True)
@@ -102,7 +102,6 @@ class User(AbstractUser, HistoricalAuditModel):
     username = None
     first_name = None
     last_name = None
-    is_staff = None
 
     def __str__(self) -> str:
         return f'({self.id} - {self.email} - {self.phone_number})'
