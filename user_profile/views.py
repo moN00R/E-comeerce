@@ -2,7 +2,6 @@ from rest_framework.viewsets import ModelViewSet
 from rest_framework.generics import CreateAPIView, RetrieveUpdateAPIView
 from rest_framework.permissions import IsAuthenticated
 from common.rest_framework.permissions import IsAdmin
-from common.rest_framework.authentication import HeadersAuthentication
 from user_profile.models import UserProfile
 from user_profile.serializers import(
     UserCreateGetProfileSerializer, 
