@@ -12,18 +12,24 @@ from users.verification.email import (
 
 class UserCreateGetProfileSerializer(serializers.ModelSerializer):
     user = SmallUserSerializer(read_only=True)
+    addresses = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = UserProfile
         fields = [
+            'id',
             'first_name',
             'last_name',
             'gender', 
-            'address',
             'birth_date',
             'user',
+            'addresses',
         ]
     
+    def get_addresses(self, obj):
+        from address.serializers import SmallAddressGetSerializer
+        addresses = obj.addresses.all()
+        return SmallAddressGetSerializer(addresses, many=True).data
     
     def create(self, validated_data):
         validated_data['user'] = self.context['request'].user         
@@ -40,7 +46,6 @@ class UserUpdateProfileSerializer(serializers.ModelSerializer):
             "last_name",
             "gender",
             "birth_date",
-            "address",
             "user"
 
         ]
@@ -89,10 +94,10 @@ class AdminProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserProfile
         fields = [
+            'id',
             'first_name',
             'last_name',
             'gender', 
-            'address',
             'birth_date',
             'user',
         ]
@@ -126,3 +131,16 @@ class AdminProfileSerializer(serializers.ModelSerializer):
         if request and request.method == 'POST':
             self.fields['user'] = SmallUserSerializer(read_only=True)
         return super().to_representation(instance)
+
+
+class SmallUserProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UserProfile
+        fields = [
+            'id',
+            'first_name',
+            'last_name',
+            'gender', 
+            'birth_date',
+            'user',
+        ]

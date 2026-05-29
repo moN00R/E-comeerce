@@ -110,3 +110,11 @@ class IsProvider(permissions.BasePermission):
             request.user.is_authenticated and
             request.user.is_provider
         )
+
+
+class IsUser(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return bool(
+            request.user.is_authenticated and
+            request.user.is_provider or request.user.is_customer
+        )

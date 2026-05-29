@@ -1,0 +1,22 @@
+from rest_framework.viewsets import ModelViewSet
+from rest_framework.permissions import IsAuthenticated
+from common.rest_framework.permissions import IsUser
+from address.models import Address
+from address.serializers import AddressGetSerializer, AddressCreateSerializer
+
+
+class AddressView(ModelViewSet):
+    http_method_names = ['post', 'get', 'put', 'patch']
+    permission_classes = (IsAuthenticated, IsUser, )
+    serializer_class = AddressGetSerializer
+
+    def get_queryset(self):
+        user_profile = self.request.user.user_profile
+        if not user_profile:
+            return Address.objects.none()
+        return Address.objects.filter(user_profile=user_profile)
+
+    def get_serializer_class(self):
+        if self.request.method in ['GET']:
+            return AddressGetSerializer
+        return AddressCreateSerializer

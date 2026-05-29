@@ -78,6 +78,7 @@ INSTALLED_APPS = [
     'system_info',
     'feedback',
     'nation',
+    'address',
 ]
 
 MIDDLEWARE = [

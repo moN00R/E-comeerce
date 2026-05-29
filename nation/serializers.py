@@ -11,7 +11,6 @@ class CountrySerializer(serializers.ModelSerializer):
             'id',
             'name',
             'short_code',
-            *audit_fields,
         )
 
 
@@ -36,7 +35,6 @@ class CitySerializer(serializers.ModelSerializer):
             'id',
             'name',
             'country',
-            *audit_fields,
         )
 
     country = CountrySerializer()
