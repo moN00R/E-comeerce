@@ -79,11 +79,13 @@ class UserUpdateProfileSerializer(serializers.ModelSerializer):
             
             user.save()
         return super().update(instance, validated_data)
+    
+    def to_representation(self, instance):
+        return UserCreateGetProfileSerializer(instance, context=self.context).data
 
 
 class AdminProfileSerializer(serializers.ModelSerializer):
-    user = SmallUserSerializer()
-
+    
     class Meta:
         model = UserProfile
         fields = [
@@ -94,18 +96,33 @@ class AdminProfileSerializer(serializers.ModelSerializer):
             'birth_date',
             'user',
         ]
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get('request')
+        
+        if request:
+            if request.method == 'GET':
+                self.fields['user'] = SmallUserSerializer(read_only=True)    
+            elif 'me' in request.path:
+                self.fields.pop('user', None)
     
     def validate(self, attrs):
-        validated_data = super().validate(attrs)
-        user_data = validated_data.pop('user', {})
-
-        if user_data.status_as_provider == User.STATUS_AS_PROVIDER_REJECTED and not user_data.rejection_message:
-            raise serializers.ValidationError("Rejection message is required when rejecting a provider.")
+        user_data = attrs.get('user')
         
-        if user_data.status_as_provider == User.STATUS_AS_PROVIDER_APPROVED:
-            user_data.rejection_message = None  # Clear rejection message if provider is approved
+        if user_data:
+            if user_data.status_as_provider == User.STATUS_AS_PROVIDER_REJECTED and not user_data.rejection_message:
+                raise serializers.ValidationError("Rejection message is required when rejecting a provider.")
+            
+            if user_data.status_as_provider == User.STATUS_AS_PROVIDER_ACCEPTED:
+                user_data.rejection_message = None  
 
-        if user_data.rejection_message and (user_data.rejection_message.strip() == "" or len(user_data.rejection_message.strip()) < 10):
-            raise serializers.ValidationError("Rejection message must be at least 10 characters long and cannot be empty.")
+            if user_data.rejection_message and (user_data.rejection_message.strip() == "" or len(user_data.rejection_message.strip()) < 10):
+                raise serializers.ValidationError("Rejection message must be at least 10 characters long and cannot be empty.")
 
-        return validated_data
+        return attrs
+    
+    def to_representation(self, instance):
+        request = self.context.get('request')
+        if request and request.method == 'POST':
+            self.fields['user'] = SmallUserSerializer(read_only=True)
+        return super().to_representation(instance)

@@ -56,7 +56,6 @@ class SignUpSerializer(serializers.ModelSerializer):
         if not user:
 
             # PROVIDER SIGNUP
-            print(app_type == APP_TYPE_PROVIDER)
             if app_type == APP_TYPE_PROVIDER:
                 if not password:
                     raise ValidationError(_('Password is required for provider.'))

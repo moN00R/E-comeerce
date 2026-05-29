@@ -24,10 +24,12 @@ OS_TYPE_VALUES = (
 # we should use it to with the signup and login header reuqest (and other endpoints if need it)
 APP_TYPE_PROVIDER = 1 # "Provider",
 APP_TYPE_CUSTOMER = 2 # "User",
+APP_TYPE_Admin = 3 # "Admin",
 
 APP_TYPE_VALUES = (
     APP_TYPE_PROVIDER,
     APP_TYPE_CUSTOMER,
+    APP_TYPE_Admin,
 )
 
 # -------------------------------------------------------------------------------------------------

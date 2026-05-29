@@ -37,6 +37,7 @@ structure_app_patterns = [
     path('user-profile/', include('user_profile.urls')),
     path('system-info/', include('system_info.urls')),
     path('feedback/', include('feedback.urls')),
+    path('nation/', include('nation.urls')),
 ]
 
 custom_app_patterns = [

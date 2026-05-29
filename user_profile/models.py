@@ -3,7 +3,6 @@ from django.conf import settings
 from common.audit.models import HistoricalAuditModel
 from common.model_fields.birthdate import BirthdateField 
 
-
 class UserProfile(HistoricalAuditModel):
     GENDER_MALE = 1
     GENDER_FEMALE = 2
