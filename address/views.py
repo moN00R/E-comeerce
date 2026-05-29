@@ -1,13 +1,13 @@
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.permissions import IsAuthenticated
-from common.rest_framework.permissions import IsUser
+from common.rest_framework.permissions import IsCustomer
 from address.models import Address
 from address.serializers import AddressGetSerializer, AddressCreateSerializer
 
 
 class AddressView(ModelViewSet):
     http_method_names = ['post', 'get', 'put', 'patch']
-    permission_classes = (IsAuthenticated, IsUser, )
+    permission_classes = (IsAuthenticated, IsCustomer, )
     serializer_class = AddressGetSerializer
 
     def get_queryset(self):
