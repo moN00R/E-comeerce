@@ -1,9 +1,9 @@
 from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.hashers import check_password
 from django.shortcuts import get_object_or_404
-from common.rest_framework.headers import get_app_type, APP_TYPE_CUSTOMER, APP_TYPE_PROVIDER
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
+from common.rest_framework.headers import get_app_type, APP_TYPE_CUSTOMER, APP_TYPE_PROVIDER
 from users.models import User
 from users.validators import validate_phone_number_login, validate_user_code
 from users.methods import login, verify_phone_number, provider_status

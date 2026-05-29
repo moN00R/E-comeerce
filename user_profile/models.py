@@ -16,8 +16,10 @@ class UserProfile(HistoricalAuditModel):
     )
     
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    
     first_name = models.CharField(max_length=500)
     last_name = models.CharField(max_length=500)
+
     address = models.CharField(max_length=100, blank=True) # it should be a relation to another model but for simplicity we will keep it as a char field for now 
     birth_date = BirthdateField(null=True, blank=True)
     gender = models.IntegerField(choices=GENDER_CHOICES, default=GENDER_MALE)

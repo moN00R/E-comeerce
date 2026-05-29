@@ -77,6 +77,7 @@ INSTALLED_APPS = [
     'scheduler',
     'system_info',
     'feedback',
+    'address'
 ]
 
 MIDDLEWARE = [

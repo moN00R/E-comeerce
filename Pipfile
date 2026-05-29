@@ -27,8 +27,9 @@ django-modeltranslation = "*"
 django-apscheduler = "*"
 pandas = '*'
 mysqlclient = "*"
+pymysql = "*"
 
 [dev-packages]
 
 [requires]
-python_version = "3.12"
+python_version = "3.14"
