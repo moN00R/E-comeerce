@@ -39,6 +39,8 @@ structure_app_patterns = [
     path('feedback/', include('feedback.urls')),
     path('nation/', include('nation.urls')),
     path('address/', include('address.urls')),
+    path('shop/', include('shop.urls')),
+    path('category/', include('category.urls')),
 ]
 
 custom_app_patterns = [

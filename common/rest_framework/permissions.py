@@ -92,7 +92,8 @@ class IsAdminOrReadOnly(permissions.BasePermission):
         return bool(
             request.method in permissions.SAFE_METHODS or
             request.user.is_authenticated and
-            request.user.is_admin
+            request.user.is_admin and 
+            request.META.get('HTTP_APP_TYPE') == '3'
         )
 
 
@@ -108,7 +109,8 @@ class IsProvider(permissions.BasePermission):
     def has_permission(self, request, view):
         return bool(
             request.user.is_authenticated and
-            request.user.is_provider
+            request.user.is_provider and 
+            request.META.get('HTTP_APP_TYPE') == '1'
         )
 
 
@@ -116,7 +118,8 @@ class IsCustomer(permissions.BasePermission):
     def has_permission(self, request, view):
         return bool(
             request.user.is_authenticated and
-            request.user.is_customer
+            request.user.is_customer and 
+            request.META.get('HTTP_APP_TYPE') == '2'
         )
     
 
@@ -124,5 +127,6 @@ class IsUser(permissions.BasePermission):
     def has_permission(self, request, view):
         return bool(
             request.user.is_authenticated and
-            request.user.is_provider or request.user.is_customer
+            (request.user.is_provider or request.user.is_customer) and
+            (request.META.get('HTTP_APP_TYPE') == '1' or request.META.get('HTTP_APP_TYPE') == '2') 
         )

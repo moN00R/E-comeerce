@@ -6,7 +6,7 @@ from address.serializers import AddressGetSerializer, AddressCreateSerializer
 
 
 class AddressView(ModelViewSet):
-    http_method_names = ['post', 'get', 'put', 'patch']
+    http_method_names = ['post', 'get', 'put', 'patch', 'delete']
     permission_classes = (IsAuthenticated, IsCustomer, )
     serializer_class = AddressGetSerializer
 
@@ -14,7 +14,11 @@ class AddressView(ModelViewSet):
         user_profile = self.request.user.user_profile
         if not user_profile:
             return Address.objects.none()
-        return Address.objects.filter(user_profile=user_profile)
+        return Address.objects.filter(user_profile=user_profile)\
+            .select_related('user_profile')\
+            .select_related('country')\
+            .select_related('city')
+            
 
     def get_serializer_class(self):
         if self.request.method in ['GET']:

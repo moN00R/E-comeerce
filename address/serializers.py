@@ -1,12 +1,10 @@
 from rest_framework import serializers
 from nation.serializers import CitySerializer, CountrySerializer
-from user_profile.serializers import SmallUserProfileSerializer
 from user_profile.models import UserProfile
 from address.models import Address
 
 
 class AddressGetSerializer(serializers.ModelSerializer):
-    user_profile = SmallUserProfileSerializer(read_only=True)
     country = CountrySerializer(read_only=True)
     city = CitySerializer(read_only=True)
     
@@ -14,7 +12,7 @@ class AddressGetSerializer(serializers.ModelSerializer):
         model = Address
         fields = [
             'id',
-            'user_profile',
+
             'country',
             'city',
 
@@ -52,6 +50,12 @@ class AddressCreateSerializer(serializers.ModelSerializer):
         if validated_data.get('is_primary'):
             Address.objects.filter(user_profile=user_profile, is_primary=True).update(is_primary=False)
         return Address.objects.create(user_profile=user_profile, **validated_data)
+
+    def update(self, instance, validated_data):
+        user_profile = self.context['request'].user.user_profile
+        if validated_data.get('is_primary'):
+            Address.objects.filter(user_profile=user_profile, is_primary=True).update(is_primary=False)
+        return super().update(instance, validated_data)
     
     def to_representation(self, instance):
         return AddressGetSerializer(instance).data

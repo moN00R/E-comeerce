@@ -79,6 +79,8 @@ INSTALLED_APPS = [
     'feedback',
     'nation',
     'address',
+    'shop',
+    'category',
 ]
 
 MIDDLEWARE = [
