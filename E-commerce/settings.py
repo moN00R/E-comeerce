@@ -81,6 +81,7 @@ INSTALLED_APPS = [
     'address',
     'shop',
     'category',
+    'attribute',
 ]
 
 MIDDLEWARE = [

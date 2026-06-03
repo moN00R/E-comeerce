@@ -41,6 +41,7 @@ structure_app_patterns = [
     path('address/', include('address.urls')),
     path('shop/', include('shop.urls')),
     path('category/', include('category.urls')),
+    path('attribute/', include('attribute.urls')),
 ]
 
 custom_app_patterns = [
