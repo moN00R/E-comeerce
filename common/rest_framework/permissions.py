@@ -83,7 +83,8 @@ class IsAdmin(permissions.BasePermission):
     def has_permission(self, request, view):
         return bool(
             request.user.is_authenticated and
-            request.user.is_admin
+            request.user.is_admin and 
+            request.META.get('HTTP_APP_TYPE') == '3'
         )
 
 

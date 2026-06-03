@@ -11,7 +11,6 @@ from category.serializers import (
 
 
 class AdminCategoryViewSet(ModelViewSet):
-    http_method_names = ('post', 'put', 'patch', 'get')
     permission_models = Category
     permission_classes = (ModelPermissions, IsAdmin)
     queryset = Category.objects.all()

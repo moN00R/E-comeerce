@@ -26,9 +26,14 @@ class AdminUpdateCategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = (
+            'id',
+            'parent', 
             *translate('name'), 
             *translate('description'), 
             'icon',
+            'related_to_shop',
+            'related_to_product',
+            *audit_fields,
         )
     
 

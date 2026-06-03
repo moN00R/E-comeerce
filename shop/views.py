@@ -17,6 +17,7 @@ class AdminShopView(viewsets.ModelViewSet):
     
 
 class ProviderShopView(viewsets.ModelViewSet):
+    http_method_names = ('get', 'post', 'put', 'patch')
     permission_classes = (IsProvider, )
     serializer_class = ProviderShopSerializer
     

@@ -33,7 +33,7 @@ class ProfileView(CreateAPIView, RetrieveUpdateAPIView):
 
 class AdminProfileView(ModelViewSet):
     http_method_names = ['get', 'put', 'patch', 'post']
-    permission_classes = (IsAuthenticated, IsAdmin)
+    permission_classes = (IsAdmin, )
     serializer_class = AdminProfileSerializer
     queryset = UserProfile.objects.all()
 

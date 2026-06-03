@@ -1,8 +1,10 @@
 from rest_framework import serializers
 from shop.models import Shop
+from common.audit.variables import audit_fields
 
 
 class AdminShopSerializer(serializers.ModelSerializer):
+    
     class Meta:
         model = Shop
         fields = (
@@ -21,7 +23,8 @@ class AdminShopSerializer(serializers.ModelSerializer):
             'longitude',
 
             'is_active',
-            'is_base'
+            'is_base',
+            *audit_fields,
         )
     
     def validate(self, attrs):

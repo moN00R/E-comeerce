@@ -1,6 +1,7 @@
 from django.contrib.auth.hashers import make_password
 from common.audit.variables import audit_fields
 from rest_framework import serializers
+from rest_framework.serializers import ValidationError
 from users.models import User
 from users.serializers.group.nested import SmallGroupSerializer
 from users.serializers.permission import PermissionSerializer
@@ -71,6 +72,7 @@ class UpdateFullUserSerializer(serializers.ModelSerializer):
             'paperwork_image',
 
             'status_as_provider',
+            'rejection_message',
             'language_code',
 
             'user_permissions',
@@ -79,25 +81,27 @@ class UpdateFullUserSerializer(serializers.ModelSerializer):
     
     def validate(self, attrs):
         validated_data = super().validate(attrs)
-        user = self.context['request'].user
-
-        password = validated_data.pop('password', None)
-        email = validated_data.pop('email', None)
+        password = validated_data.get('password')
+        email = validated_data.get('email',)
         id_image = validated_data.get('id_image')
         paperwork_image = validated_data.get('paperwork_image')
 
-        if validated_data.get('is_provider'):
-            if not (id_image and paperwork_image and password ):
-                raise serializers.ValidationError("A password and id_image and paperwork_image are required for provider users.")
         if password:
             validated_data['password'] = make_password(password)
+        
         if email:
             validated_data['email'] = User.objects.normalize_email(email)
+        
+        if validated_data.get('is_provider') == True:
+            if not (id_image and paperwork_image and password):
+                raise ValidationError("A password and id_image and paperwork_image are required for provider users.")
+        else:
+            if (id_image or paperwork_image or password):
+                raise ValidationError("A password and id_image and paperwork_image are not required for customer users.")
 
-        if validated_data.get('status_as_provider') != user.status_as_provider:
-            validated_data['stats_as_provider_checked_by'] = User.STATUS_AS_PROVIDER_CHECKED_BY_ADMIN
-            user.save()
-            
+        if validated_data.get('status_as_provider') == User.STATUS_AS_PROVIDER_REJECTED and not validated_data.get('rejection_message'):
+            raise ValidationError('You should set a rejection message')
+    
         return validated_data
     
     def to_representation(self, instance):
