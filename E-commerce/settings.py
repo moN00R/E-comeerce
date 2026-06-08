@@ -77,9 +77,11 @@ INSTALLED_APPS = [
     'scheduler',
     'system_info',
     'feedback',
+    'nation',
     'address',
-    'national',
-    'banner',
+    'shop',
+    'category',
+    'attribute',
 ]
 
 MIDDLEWARE = [

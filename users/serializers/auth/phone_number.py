@@ -13,6 +13,7 @@ from users.verification.phone_number import (
     send_verification_code_phone_number_message_to_user,
 )
 
+
 class ChangePhoneNumberSerializer(serializers.ModelSerializer):
     class Meta:
         model = User

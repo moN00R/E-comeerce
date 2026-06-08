@@ -1,12 +1,12 @@
 from django.db import models
 from common.audit.models import HistoricalAuditModel
-from national.models import City, Country
+from nation.models import City, Country
 from user_profile.models import UserProfile
 
 
 class Address(HistoricalAuditModel):
     
-    user_profile=models.ForeignKey(UserProfile, on_delete=models.CASCADE, null=True, blank=True, related_name='addresses')
+    user_profile=models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='addresses')
     country=models.ForeignKey(Country, on_delete=models.PROTECT, related_name='addresses')
     city=models.ForeignKey(City, on_delete=models.PROTECT, related_name='addresses')
 

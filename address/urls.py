@@ -1,7 +1,9 @@
-from rest_framework.routers import DefaultRouter
+from rest_framework import routers
 from address.views import AddressView
 
-router = DefaultRouter()
-router.register('', AddressView, basename='address')
+
+router = routers.DefaultRouter()
+
+router.register('addresses', AddressView, basename='address')
 
 urlpatterns = router.urls

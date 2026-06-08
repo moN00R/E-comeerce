@@ -1,45 +1,28 @@
 from django.contrib import admin
-from .models import Address
 from simple_history.admin import SimpleHistoryAdmin
+from .models import Address
+
 
 @admin.register(Address)
-class AddressAdmin(admin.ModelAdmin):
-    list_display = [
-        'id',
-        'name',
-        'user_profile',
-        'country',
-        'city',
-        'street',
-        'is_primary'
-    ]
-    
-    list_filter = [
-        'city',
-        'country',
-        'is_primary'
-    ]
-    
-    search_fields = [
-        'user__profile__username',
-        'name',
-        'street'
-    ]
+class AddressAdmin(SimpleHistoryAdmin):
 
-    autocomplete_fields = [
-        'user_profile',
-        'country',
-        'city'
-        ]
-
+    
+    list_display = ('id', 'name', 'user_profile', 'country', 'city', 'street', 'is_primary')
+    
+    list_filter = ('is_primary', 'country', 'city')
+    
+    search_fields = ('user_profile__user__username', 'street', 'name')
+    
+    autocomplete_fields = ('user_profile', 'country', 'city')
+    
     fieldsets = (
         ('Owner Info', {
             'fields': ('user_profile',)
         }),
-        ('Address Details', {
-            'fields': ('name', 'country', 'city', 'street')
+        ('Location Details', {
+            'fields': ('country', 'city', 'street', 'apartment', 'name')
         }),
-        ('Additional Info', {
+        ('Status', {
             'fields': ('is_primary',)
         }),
     )

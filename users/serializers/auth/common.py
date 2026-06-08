@@ -2,10 +2,10 @@ from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.hashers import check_password, make_password
-from common.rest_framework.headers import get_app_type, APP_TYPE_PROVIDER, APP_TYPE_CUSTOMER
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError, AuthenticationFailed
 from rest_framework_simplejwt.tokens import RefreshToken
+from common.rest_framework.headers import get_app_type, APP_TYPE_PROVIDER, APP_TYPE_CUSTOMER
 from users.models import User
 from users.validators import validate_user, validate_user_code
 from users.methods import get_tokens, provider_status, login
@@ -56,7 +56,6 @@ class SignUpSerializer(serializers.ModelSerializer):
         if not user:
 
             # PROVIDER SIGNUP
-            print(app_type == APP_TYPE_PROVIDER)
             if app_type == APP_TYPE_PROVIDER:
                 if not password:
                     raise ValidationError(_('Password is required for provider.'))

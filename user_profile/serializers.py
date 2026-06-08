@@ -1,7 +1,12 @@
+from httpcore import request
 from rest_framework import serializers
+from rest_framework.serializers import ValidationError
 from user_profile.models import UserProfile
 from users.models import User
+from users.serializers.user.main import UpdateFullUserSerializer
 from users.serializers.user.nested import SmallUserSerializer, TinyUserSerializer
+from common.serializer_fields.flexible_user_field import FlexibleUserField
+from common.audit.variables import audit_fields
 from users.verification.phone_number import (
     send_verification_code_phone_number_message_to_user,
 )
@@ -12,18 +17,24 @@ from users.verification.email import (
 
 class UserCreateGetProfileSerializer(serializers.ModelSerializer):
     user = SmallUserSerializer(read_only=True)
+    addresses = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = UserProfile
         fields = [
+            'id',
             'first_name',
             'last_name',
             'gender', 
-            'address',
             'birth_date',
             'user',
+            'addresses',
         ]
     
+    def get_addresses(self, obj):
+        from address.serializers import SmallAddressGetSerializer
+        addresses = obj.addresses.all()
+        return SmallAddressGetSerializer(addresses, many=True).data
     
     def create(self, validated_data):
         validated_data['user'] = self.context['request'].user         
@@ -36,11 +47,11 @@ class UserUpdateProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserProfile
         fields = [
+            'id',
             "first_name",
             "last_name",
             "gender",
             "birth_date",
-            "address",
             "user"
 
         ]
@@ -65,47 +76,109 @@ class UserUpdateProfileSerializer(serializers.ModelSerializer):
             
             id_image = user_data.get('id_image')
             if id_image and not user.is_provider:
-                raise serializers.ValidationError("Only providers can upload ID images.")
+                raise ValidationError("Only providers can upload ID images.")
             elif id_image and user.is_provider:
                 user.id_image = user_data.id_image
                 user.status_as_provider = User.STATUS_AS_PROVIDER_NEW
             
             paperwork_image = user_data.get('paperwork')
             if paperwork_image and not user.is_provider:
-                raise serializers.ValidationError("Only providers can upload paperwork images.")
+                raise ValidationError("Only providers can upload paperwork images.")
             elif paperwork_image and user.is_provider:
                 user.paperwork_image = user_data.paperwork_image
                 user.status_as_provider = User.STATUS_AS_PROVIDER_NEW    
             
             user.save()
         return super().update(instance, validated_data)
+    
+    def to_representation(self, instance):
+        return UserCreateGetProfileSerializer(instance, context=self.context).data
 
 
 class AdminProfileSerializer(serializers.ModelSerializer):
-    user = SmallUserSerializer()
-
+    user = FlexibleUserField()
+    
     class Meta:
         model = UserProfile
         fields = [
+            'id',
             'first_name',
             'last_name',
             'gender', 
-            'address',
+            'birth_date',
+            'user',
+            *audit_fields
+            
+        ]
+
+    def to_internal_value(self, data):
+        request = self.context.get('request')
+        user_data = {}
+        normal_fields = [
+            'phone_number',
+            'email',
+            'password',
+            'is_provider',
+            'status_as_provider',
+        ]
+
+        for key in normal_fields:
+            value = request.data.get(f'user[{key}]')
+            if value is not None:
+                user_data[key] = value
+
+        id_image = request.FILES.get('user[id_image]')
+        paperwork_image = request.FILES.get('user[paperwork_image]')
+        if id_image:
+            user_data['id_image'] = id_image
+
+        if paperwork_image:
+            user_data['paperwork_image'] = paperwork_image
+
+        mutable_data = data.copy()
+        if user_data:
+            mutable_data['user'] = user_data
+
+        return super().to_internal_value(mutable_data)
+
+    def create(self, validated_data):
+        user_payload = validated_data.pop('user')
+
+        if user_payload["action"] == "link_existing":
+            user = user_payload["user_instance"]
+        else:
+            user_serializer = user_payload["serializer"]
+            user = user_serializer.save()
+
+        profile = UserProfile.objects.create(user=user, **validated_data)
+        return profile
+
+    def update(self, instance, validated_data):
+        user_payload = validated_data.pop('user', None)
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+
+        if user_payload and user_payload["action"] == "process_via_serializer":
+            user_serializer = user_payload["serializer"]
+            user_serializer.save()
+
+        return instance
+
+    def to_representation(self, instance):
+        self.fields['user'] = SmallUserSerializer(read_only=True, context=self.context)
+        return super().to_representation(instance)
+
+
+class SmallUserProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UserProfile
+        fields = [
+            'id',
+            'first_name',
+            'last_name',
+            'gender', 
             'birth_date',
             'user',
         ]
-    
-    def validate(self, attrs):
-        validated_data = super().validate(attrs)
-        user_data = validated_data.pop('user', {})
-
-        if user_data.status_as_provider == User.STATUS_AS_PROVIDER_REJECTED and not user_data.rejection_message:
-            raise serializers.ValidationError("Rejection message is required when rejecting a provider.")
-        
-        if user_data.status_as_provider == User.STATUS_AS_PROVIDER_APPROVED:
-            user_data.rejection_message = None  # Clear rejection message if provider is approved
-
-        if user_data.rejection_message and (user_data.rejection_message.strip() == "" or len(user_data.rejection_message.strip()) < 10):
-            raise serializers.ValidationError("Rejection message must be at least 10 characters long and cannot be empty.")
-
-        return validated_data
