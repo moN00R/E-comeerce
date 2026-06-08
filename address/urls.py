@@ -1,9 +1,7 @@
-from django.urls import path, include
-from rest_framework import routers
-from address.views import AddressViewSet
+from rest_framework.routers import DefaultRouter
+from address.views import AddressView
 
-router = routers.DefaultRouter()
-router.register('addresses', AddressViewSet, basename='address')
+router = DefaultRouter()
+router.register('', AddressView, basename='address')
 
-urlpatterns = router.urls+[
-    path('addresses/', include(router.urls)),]
+urlpatterns = router.urls

@@ -1,59 +1,45 @@
 from django.contrib import admin
 from .models import Address
-
+from simple_history.admin import SimpleHistoryAdmin
 
 @admin.register(Address)
 class AddressAdmin(admin.ModelAdmin):
     list_display = [
         'id',
-        'user',
+        'name',
+        'user_profile',
+        'country',
         'city',
-        'is_primary',
-        'created_at',
+        'street',
+        'is_primary'
     ]
     
     list_filter = [
-        'is_primary',
-        'created_at',
+        'city',
+        'country',
+        'is_primary'
     ]
     
     search_fields = [
-        'user__username',
-        'city',
-        'phone',
+        'user__profile__username',
+        'name',
+        'street'
     ]
-    
-    readonly_fields = [
-        'id',
-        'created_at',
-        'updated_at',
-    ]
-    
+
+    autocomplete_fields = [
+        'user_profile',
+        'country',
+        'city'
+        ]
+
     fieldsets = (
-        ('User & Type', {
-            'fields': ('user','is_primary')
+        ('Owner Info', {
+            'fields': ('user_profile',)
         }),
-        ('Recipient Details', {
-            'fields': ('phone',)
+        ('Address Details', {
+            'fields': ('name', 'country', 'city', 'street')
         }),
-        ('Address Information', {
-            'fields': (
-                'street_address',
-                'apartment_address',
-                'city',
-                'state',
-            )
-        }),
-        ('Timestamps', {
-            'fields': ('created_at', 'updated_at'),
-            'classes': ('collapse',)
+        ('Additional Info', {
+            'fields': ('is_primary',)
         }),
     )
-    
-    ordering = ['-is_primary', '-created_at']
-    
-    def get_readonly_fields(self, request, obj=None):
-        readonly = list(self.readonly_fields)
-        if obj:
-            readonly.append('user')
-        return readonly
