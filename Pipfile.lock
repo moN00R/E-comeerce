@@ -509,7 +509,7 @@
                 "sha256:bc6d6872e98a2864c836e42edd644b362db311147dd5aa8d5b82ba7a032f5269"
             ],
             "index": "pypi",
-            "markers": "python_version >= '3.12'",
+            "markers": "python_version >= '3.14'",
             "version": "==6.0.5"
         },
         "django-apscheduler": {
