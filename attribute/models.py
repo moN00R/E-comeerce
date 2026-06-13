@@ -1,4 +1,5 @@
 from django.db import models
+from django.core.exceptions import ValidationError
 from common.audit.models import AuditModel
 from common.model_fields.svg import SVGField
 from category.models import Category
@@ -49,6 +50,10 @@ class Attribute(AuditModel):
     def __str__(self):
         return self.name
     
+    def clean(self):
+        if self.category and not self.category.related_to_product:
+            raise ValidationError('Category must be related to product.')
+        return super().clean()
 
 class Choice(AuditModel):
 
