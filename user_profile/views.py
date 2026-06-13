@@ -17,7 +17,6 @@ from users.models import User
 class ProfileView(CreateAPIView, RetrieveUpdateAPIView):
     http_method_names = ['post', 'get', 'put', 'patch']
     permission_classes = (IsAuthenticated, )
-    serializer_class = UserCreateGetProfileSerializer
 
     def get_object(self):
         return UserProfile.objects.get(user=self.request.user)

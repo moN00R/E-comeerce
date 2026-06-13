@@ -69,3 +69,4 @@ class TreeCategorySerializer(serializers.ModelSerializer):
 
     def get_children(self, instance):
         return TreeCategorySerializer(instance.children.all(), many=True, context=self.context).data
+    
