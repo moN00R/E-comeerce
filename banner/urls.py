@@ -1,4 +1,3 @@
-from django.urls import path
 from banner.views import BannerViewSet, AdminBannerViewSet
 from rest_framework import routers
 

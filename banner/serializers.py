@@ -1,5 +1,4 @@
 from rest_framework import serializers
-from django.utils import timezone
 from common.audit.variables import audit_fields
 from banner.models import Banner
 

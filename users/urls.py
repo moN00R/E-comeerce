@@ -38,9 +38,9 @@ urlpatterns = router.urls + [
     
     path('upload-documents/', ProviderUploadDocumentsView.as_view(), name='provider-upload-documents'),
     
-    # path('change-email/', ChangeEmailView.as_view(), name='change-email'),
-    # path('send-email-verification-code/', SendEmailVerificationCodeView.as_view(), name='send-email-verification-code'),
-    # path('verify-email/', VerifyEmailView.as_view(), name='verify-email'),
+    path('change-email/', ChangeEmailView.as_view(), name='change-email'),
+    path('send-email-verification-code/', SendEmailVerificationCodeView.as_view(), name='send-email-verification-code'),
+    path('verify-email/', VerifyEmailView.as_view(), name='verify-email'),
     path('email-login/', EmailLogInView.as_view(), name='email-login'),
     
     # path('change-phone-number/', ChangePhoneNumberView.as_view(), name='change-phone-number'),
