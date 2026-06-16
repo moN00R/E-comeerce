@@ -205,5 +205,5 @@ class ProviderProductSerializer(serializers.ModelSerializer):
         return product
 
     def to_representation(self, instance):
-        return GetMyProductSerializer(instance, context=self.context).data
+        return GetProductSerializer(instance, context=self.context).data
 
