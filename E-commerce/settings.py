@@ -83,6 +83,7 @@ INSTALLED_APPS = [
     'category',
     'attribute',
     'banner',
+    'product',
     'currency',
 ]
 

@@ -2,7 +2,7 @@ from category.models import Category
 
 
 def get_parents_by_category(category):
-    parents = []
+    parents = [category]
     while category and category.parent:
         category = category.parent
         parents.append(category)
