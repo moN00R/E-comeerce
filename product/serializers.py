@@ -4,6 +4,7 @@ from translation.methods import translate, translation_field_required_kwargs
 from attribute.serializers import AttributeSerializer
 from category.serializers import CategorySerializer
 from currency.serializers import CurrencySerializer
+from shop.serializers import CustomerShopSerializer 
 from product.models import Product, ProductValue, ProductImage
 from product.validators import full_validate_attributes_values
 
@@ -62,7 +63,7 @@ class ProductImageSerializer(serializers.ModelSerializer):
     
 # -----------------------------------------------------------------------------------------------------
 
-class GetMyProductSerializer(BaseProductAttributeGetterSerializer, serializers.ModelSerializer):
+class GetProductSerializer(BaseProductAttributeGetterSerializer, serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = (
@@ -88,6 +89,7 @@ class GetMyProductSerializer(BaseProductAttributeGetterSerializer, serializers.M
     currency = CurrencySerializer()
     images = ProductImageSerializer(many=True)
     attributes_values = serializers.SerializerMethodField()
+    shop = CustomerShopSerializer(read_only=True)
 
 # -----------------------------------------------------------------------------------------------------
 
@@ -152,10 +154,13 @@ class ProviderProductSerializer(serializers.ModelSerializer):
             category=validated_data['category'],
             attributes_values=validated_data['attributes_values'],
         )
+    
         if user.user_profile != validated_data['shop'].user_profile:
             raise serializers.ValidationError('Cant create Product for Shop that you dont owned')
+        
         if validated_data['shop'].child_shops.exists() or validated_data['shop'].is_base:
             raise serializers.ValidationError('Cant create product for Base Branch (parent Shop)')
+        
         if not validated_data['quantity']:
             raise serializers.ValidationError('Quantity is required')
 

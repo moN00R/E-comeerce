@@ -29,10 +29,9 @@ def start():
     def banner_expired_job():
         deactivate_expired_banners()
 
-    @register_job(scheduler, "interval", hours=24)
+    @register_job(scheduler, "interval", hours=1)
     def exchange_rate():
         get_exchange_for_currency()
 
     register_events(scheduler)
-    print('here')
     scheduler.start()

@@ -85,6 +85,7 @@ INSTALLED_APPS = [
     'banner',
     'product',
     'currency',
+    'payment',
 ]
 
 MIDDLEWARE = [
