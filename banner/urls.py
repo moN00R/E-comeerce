@@ -1,7 +1,10 @@
 from django.urls import path
-from banner.views import BannerViewSet, BannerAdminViewSet
+from banner.views import BannerViewSet, AdminBannerViewSet
 from rest_framework import routers
 
 router = routers.DefaultRouter()
-router.register(r'banners', BannerAdminViewSet, basename='banner-admin')
 
+router.register(f'admin-banners', AdminBannerViewSet, 'admin-banners')
+router.register(f'banners', BannerViewSet, 'banners')
+
+urlpatterns = router.urls

@@ -1,18 +1,17 @@
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.viewsets import ModelViewSet
+from common.rest_framework.permissions import IsUser, IsAdmin
 from banner.models import Banner
-from banner.serializers import BannerSerializer
-from common.rest_framework.permissions import IsAdmin
+from banner.serializers import BannerSerializer, AdminBannerSerializer
 
 
 class BannerViewSet(ModelViewSet):
     http_method_names = ('get', )
+    permission_classes = (IsUser, )
     serializer_class = BannerSerializer
-    permission_classes = (IsAuthenticated, )
     queryset = Banner.objects.filter(is_active=True)
 
 
-class BannerAdminViewSet(ModelViewSet):
+class AdminBannerViewSet(ModelViewSet):
+    permission_classes = (IsAdmin, )
+    serializer_class = AdminBannerSerializer
     queryset = Banner.objects.all()
-    serializer_class = BannerSerializer
-    permission_classes = [IsAuthenticated, IsAdmin]

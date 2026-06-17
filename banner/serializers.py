@@ -1,8 +1,10 @@
 from rest_framework import serializers
+from django.utils import timezone
+from common.audit.variables import audit_fields
 from banner.models import Banner
 
-class BannerSerializer(serializers.ModelSerializer):
 
+class AdminBannerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Banner
         fields = [
@@ -10,9 +12,22 @@ class BannerSerializer(serializers.ModelSerializer):
             'title', 
             'image', 
             'is_active',
-            'product_id',
+            'expired_at',
+            # 'product_id',
             'category_id',
-            ]
-        
-        def create(self, validated_data):
-            return Banner.objects.create(**validated_data)
+            *audit_fields,
+        ]
+    
+
+class BannerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Banner
+        fields = [
+            'id', 
+            'title', 
+            'image', 
+            'is_active',
+            'expired_at',
+            # 'product_id',
+            'category_id',
+        ]

@@ -3,15 +3,30 @@ from banner.models import Banner
 # Register your models here.
 @admin.register(Banner)
 class BannerAdmin(admin.ModelAdmin):
-    list_display = ['title', 'is_active', 'order']
+    list_display = [
+        'title', 
+        'expired_at', 
+        'is_active',
+        # 'product_id', 
+        'category_id'
+    ]
+
     list_filter = ['is_active']
     search_fields = ['title']
 
     readonly_fields=['id']
 
     fieldsets = (( 'General', {
-        'fields': ('title', 'image', 'url', 'is_active', 'order')
+        'fields': (
+            'title', 
+            'image', 
+            'expired_at', 
+            'is_active', 
+            # 'product_id', 
+            'category_id'
+            )
     }),
     
     )
-    ordering = ['order']
+    
+    ordering = ['created_at']
