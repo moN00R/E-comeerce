@@ -1,5 +1,4 @@
 from rest_framework.viewsets import ModelViewSet
-from rest_framework.decorators import action
 from common.rest_framework.permissions import IsProvider, IsCustomer
 from product.models import Product, ProductImage
 from product.serializers import (
@@ -9,7 +8,7 @@ from product.serializers import (
 )
 
 
-class ProviderProductViewSet(ModelViewSet):
+class ProductViewSet(ModelViewSet):
     permission_classes = (IsProvider, )
     queryset = Product.objects.filter(status=Product.STATUS_ACCEPTED)
 
@@ -20,7 +19,7 @@ class ProviderProductViewSet(ModelViewSet):
 
     
 
-class ProviderProductImageViewSet(ModelViewSet):
+class ProductImageViewSet(ModelViewSet):
     http_method_names = ('get', 'post', 'delete')
     permission_classes = (IsProvider, )
     serializer_class = ProductImageSerializer

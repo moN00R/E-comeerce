@@ -1,16 +1,14 @@
 from rest_framework import routers
 from product.views import(
-    ProviderProductViewSet, 
-    ProviderProductImageViewSet,
+    ProductViewSet, 
+    ProductImageViewSet,
     CustomerProductViewSet, 
-    # AdminAdvViewSet, 
 )
 
 router = routers.DefaultRouter()
 
 router.register('customer-products', CustomerProductViewSet, 'customer-products')
-router.register('provider-products', ProviderProductViewSet, 'provider-products')
-router.register('product-images', ProviderProductImageViewSet, 'product-images')
-# router.register('admin-advs', AdminAdvViewSet, 'admin-advs')
+router.register('products', ProductViewSet, 'products')
+router.register('product-images', ProductImageViewSet, 'product-images')
 
 urlpatterns = router.urls 

@@ -57,7 +57,7 @@ class ProductImageSerializer(serializers.ModelSerializer):
         product = attrs.get('product')
         user = self.context['request'].user
         if product and not user.is_admin:
-            if product and product.user != user:
+            if product and product.user_profile != user.user_profile:
                 raise exceptions.PermissionDenied("you don't have permission to update this product.")
         return super().validate(attrs)
     
@@ -154,10 +154,11 @@ class ProviderProductSerializer(serializers.ModelSerializer):
             category=validated_data['category'],
             attributes_values=validated_data['attributes_values'],
         )
-    
-        if user.user_profile != validated_data['shop'].user_profile:
-            raise serializers.ValidationError('Cant create Product for Shop that you dont owned')
-        
+
+        if user.is_provider:
+            if user.user_profile != validated_data['shop'].user_profile:
+                raise serializers.ValidationError('Cant create Product for Shop that you dont owned')
+            
         if validated_data['shop'].child_shops.exists() or validated_data['shop'].is_base:
             raise serializers.ValidationError('Cant create product for Base Branch (parent Shop)')
         
