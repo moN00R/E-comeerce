@@ -75,18 +75,18 @@ class UserUpdateProfileSerializer(serializers.ModelSerializer):
                 send_verification_code_email_message_to_user(user)
             
             id_image = user_data.get('id_image')
-            if id_image and not user.is_provider:
-                raise ValidationError("Only providers can upload ID images.")
-            elif id_image and user.is_provider:
+            if id_image and not user.is_staff:
+                raise ValidationError("Only staffs can upload ID images.")
+            elif id_image and user.is_staff and user.staff_type == User.STAFF_OWNER:
                 user.id_image = user_data.id_image
-                user.status_as_provider = User.STATUS_AS_PROVIDER_NEW
+                user.status_as_staff = User.STATUS_AS_STAFF_NEW
             
             paperwork_image = user_data.get('paperwork')
-            if paperwork_image and not user.is_provider:
-                raise ValidationError("Only providers can upload paperwork images.")
-            elif paperwork_image and user.is_provider:
+            if paperwork_image and not user.is_staff:
+                raise ValidationError("Only staffs can upload paperwork images.")
+            elif paperwork_image and user.is_staff and user.staff_type == User.STAFF_OWNER:
                 user.paperwork_image = user_data.paperwork_image
-                user.status_as_provider = User.STATUS_AS_PROVIDER_NEW    
+                user.status_as_staff = User.STATUS_AS_STAFF_NEW    
             
             user.save()
         return super().update(instance, validated_data)
@@ -118,8 +118,8 @@ class AdminProfileSerializer(serializers.ModelSerializer):
             'phone_number',
             'email',
             'password',
-            'is_provider',
-            'status_as_provider',
+            'is_staff',
+            'status_as_staff',
         ]
 
         for key in normal_fields:

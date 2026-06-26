@@ -5,7 +5,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from users.models import User
 from users.validators import validate_email_login, validate_user_code
-from users.methods import login, provider_status, verify_email
+from users.methods import login, staff_status, verify_email
 from users.serializers.auth.base import AuthUserSerializer
 from users.common_error_messages import NOT_REGISTERED_USER, INCORRECT_LOGIN_DATA
 from users.verification.email import send_verification_code_email_message_to_user
@@ -54,7 +54,7 @@ class VerifyEmailSerializer(serializers.Serializer):
 
 class EmailLogInSerializer(serializers.Serializer):
     email = serializers.CharField()
-    password = serializers.CharField(required=False) # Check the implement the way if the provider want to login with password
+    password = serializers.CharField(required=False) # Check the implement the way if the staff want to login with password
     
     def validate(self, attrs):
         validated_data = super().validate(attrs)
@@ -66,18 +66,18 @@ class EmailLogInSerializer(serializers.Serializer):
         
         validate_email_login(user)
 
-        if user.is_provider and not validated_data.get('password'):
-             raise ValidationError(_('Password is required for provider.'))
+        if user.is_staff and not validated_data.get('password'):
+             raise ValidationError(_('Password is required for staff.'))
         
-        if user.is_provider and not (user.id_image or user.paperwork_image):
-            raise ValidationError(_('Provider must upload id image and paperwork image.'))
+        if user.is_staff and not (user.id_image or user.paperwork_image):
+            raise ValidationError(_('Staff must upload id image and paperwork image.'))
         
         if validated_data.get('password'):
             if not check_password(validated_data['password'], user.password):
                 raise ValidationError(INCORRECT_LOGIN_DATA)
         
-        if user.is_provider and (user.status_as_provider is not User.STATUS_AS_PROVIDER_ACCEPTED):
-            raise ValidationError(_('Provider is not accepted yet.'))
+        if user.is_staff and (user.status_as_staff is not User.STATUS_AS_STAFF_ACCEPTED):
+            raise ValidationError(_('Staff is not accepted yet.'))
 
         extra_data = login(user)
         ret = AuthUserSerializer(user, context=self.context).data
@@ -85,6 +85,6 @@ class EmailLogInSerializer(serializers.Serializer):
             ret.update(extra_data)
         else:
             send_verification_code_email_message_to_user(user)
-        if user.is_provider:
-            ret.update(provider_status(user))
+        if user.is_staff:
+            ret.update(staff_status(user))
         return ret

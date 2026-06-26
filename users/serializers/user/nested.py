@@ -34,12 +34,12 @@ class SmallUserSerializer(serializers.ModelSerializer):
             'phone_number_verified',
             
             'is_admin',
-            'is_provider',
+            'is_staff',
             'is_customer',
             
-            'status_as_provider',
+            'status_as_staff',
             'rejection_message',
-            'stats_as_provider_checked_by',
+            'stats_as_staff_checked_by',
             
             'id_image',
             'paperwork_image',

@@ -3,7 +3,7 @@ from django.contrib.auth.models import Permission
 from django.utils import timezone
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from common.code_generation import generate_code
-from common.rest_framework.headers import get_app_type, APP_TYPE_PROVIDER, APP_TYPE_CUSTOMER
+from common.rest_framework.headers import get_app_type, APP_TYPE_STAFF, APP_TYPE_CUSTOMER
 from translation.methods import get_languages_codes, get_default_language_code
 from users.models import User
 
@@ -13,9 +13,10 @@ def save_user(user: User, save: bool):
         user.save()
 
 
-def provider_status(user: User):
+def staff_status(user: User):
      return {
-        'status_as_provider': user.status_as_provider,
+        'status_as_staff': user.status_as_staff,
+        'staff_type': user.staff_type,
         'rejection_message':user.rejection_message
      }
 
@@ -65,8 +66,11 @@ def verify_phone_number(user: User, request, save: bool = False):
     tokens = {}
     app_type = get_app_type(request)
 
-    if app_type == APP_TYPE_PROVIDER:
-        if user.id_image and user.paperwork_image and user.status_as_provider == User.STATUS_AS_PROVIDER_ACCEPTED:
+    if app_type == APP_TYPE_STAFF:
+        if user.staff_type == User.STAFF_OWNER:
+            if user.id_image and user.paperwork_image and user.status_as_staff == User.STATUS_AS_STAFF_ACCEPTED:
+                tokens = login(user, False)
+        else:
             tokens = login(user, False)
     
     elif app_type == APP_TYPE_CUSTOMER:

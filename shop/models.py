@@ -27,8 +27,8 @@ class Shop(HistoricalAuditModel):
         if not self.is_base and self.parent is None:
             raise ValidationError({'parent':'the branch shop should have a parent.'})
 
-        if self.user_profile.user.is_provider is None:
-            raise ValidationError({'user_profile':'The owner should be provider.'})            
+        if self.user_profile.user.is_staff is None:
+            raise ValidationError({'user_profile':'The owner should be staff.'})            
         
         if self.parent_id == self.id and self.id is not None:
             raise ValidationError({"parent": "A shop cannot be its own parent."})
@@ -52,3 +52,14 @@ class Shop(HistoricalAuditModel):
 
     def __str__(self):
         return f'{self.name} - {self.user_profile}'
+
+
+
+class ShopEmployee(HistoricalAuditModel):
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name='employees')
+    user_profile = models.ForeignKey('user_profile.UserProfile', on_delete=models.PROTECT, related_name='employee_shops')
+    class Meta:
+        unique_together = ('shop', 'user_profile')
+
+    def __str__(self):
+        return f'{self.user_profile} @ {self.shop}'

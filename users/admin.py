@@ -30,7 +30,7 @@ class UserAdmin(UserAdmin, AuditModelAdmin):
                     "id_image",
                     "paperwork_image",
                     
-                    "is_provider",
+                    "is_staff",
                     
                     "password1",
                     "password2",

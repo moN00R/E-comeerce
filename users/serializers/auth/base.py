@@ -12,7 +12,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
             'is_active',
             'is_superuser',
             'is_admin',
-            'is_provider',
+            'is_staff',
             'is_customer',
             
 
@@ -30,8 +30,9 @@ class AuthUserSerializer(serializers.ModelSerializer):
             'id_image',
             'paperwork_image',
 
-            'status_as_provider',
-            'stats_as_provider_checked_by',
+            'staff_type',
+            'status_as_staff',
+            'stats_as_staff_checked_by',
             'rejection_message',
 
             'language_code',

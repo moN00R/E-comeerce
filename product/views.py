@@ -1,27 +1,27 @@
 from rest_framework.viewsets import ModelViewSet
-from common.rest_framework.permissions import IsProvider, IsCustomer
+from common.rest_framework.permissions import IsStaff, IsCustomer
 from product.models import Product, ProductImage
 from product.serializers import (
     GetProductSerializer, 
     ProductImageSerializer,
-    ProviderProductSerializer,
+    StaffProductSerializer,
 )
 
 
 class ProductViewSet(ModelViewSet):
-    permission_classes = (IsProvider, )
+    permission_classes = (IsStaff, )
     queryset = Product.objects.filter(status=Product.STATUS_ACCEPTED)
 
     def get_serializer_class(self):
         if self.request.method == 'GET':
             return GetProductSerializer
-        return ProviderProductSerializer 
+        return StaffProductSerializer 
 
     
 
 class ProductImageViewSet(ModelViewSet):
     http_method_names = ('get', 'post', 'delete')
-    permission_classes = (IsProvider, )
+    permission_classes = (IsStaff, )
     serializer_class = ProductImageSerializer
 
     def get_queryset(self):

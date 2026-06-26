@@ -106,11 +106,11 @@ class IsOwnerOrReadOnly(permissions.BasePermission):
         )
 
 
-class IsProvider(permissions.BasePermission):
+class IsStaff(permissions.BasePermission):
     def has_permission(self, request, view):
         return bool(
             request.user.is_authenticated and
-            request.user.is_provider and 
+            request.user.is_staff and 
             request.META.get('HTTP_APP_TYPE') == '1'
         )
 
@@ -128,6 +128,15 @@ class IsUser(permissions.BasePermission):
     def has_permission(self, request, view):
         return bool(
             request.user.is_authenticated and
-            (request.user.is_provider or request.user.is_customer) and
+            (request.user.is_staff or request.user.is_customer) and
             (request.META.get('HTTP_APP_TYPE') == '1' or request.META.get('HTTP_APP_TYPE') == '2') 
+        )
+
+
+class IsAdminOrStaff(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return bool(
+            request.user.is_authenticated and
+            (request.user.is_staff or request.user.is_admin) and
+            (request.META.get('HTTP_APP_TYPE') == '1' or request.META.get('HTTP_APP_TYPE') == '3') 
         )

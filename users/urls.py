@@ -5,7 +5,7 @@ from users.views.group import GroupViewSet
 from users.views.user import UserViewSet
 from users.views.auth.common import (
     SignUpView,
-    ProviderUploadDocumentsView,
+    StaffUploadDocumentsView,
     RefreshView,
     ChangePasswordView,
     ReSetPasswordView,
@@ -36,7 +36,7 @@ urlpatterns = router.urls + [
     path('change-password/', ChangePasswordView.as_view(), name='change-password'),
     path('reset-password/', ReSetPasswordView.as_view(), name='reset-password'),
     
-    path('upload-documents/', ProviderUploadDocumentsView.as_view(), name='provider-upload-documents'),
+    path('upload-documents/', StaffUploadDocumentsView.as_view(), name='staff-upload-documents'),
     
     path('change-email/', ChangeEmailView.as_view(), name='change-email'),
     path('send-email-verification-code/', SendEmailVerificationCodeView.as_view(), name='send-email-verification-code'),

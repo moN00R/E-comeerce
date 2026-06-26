@@ -3,10 +3,10 @@ from django.contrib.auth.hashers import check_password
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
-from common.rest_framework.headers import get_app_type, APP_TYPE_CUSTOMER, APP_TYPE_PROVIDER
+from common.rest_framework.headers import get_app_type, APP_TYPE_CUSTOMER, APP_TYPE_STAFF
 from users.models import User
 from users.validators import validate_phone_number_login, validate_user_code
-from users.methods import login, verify_phone_number, provider_status
+from users.methods import login, verify_phone_number, staff_status
 from users.serializers.auth.base import AuthUserSerializer
 from users.common_error_messages import INCORRECT_LOGIN_DATA, NOT_REGISTERED_USER
 from users.verification.phone_number import (
@@ -53,7 +53,7 @@ class VerifyPhoneNumberSerializer(serializers.Serializer):
         ret = AuthUserSerializer(user, context=self.context).data
         ret.update({
             **extra_data, 
-            **provider_status(user)})
+            **staff_status(user)})
         return ret
 
 
@@ -77,22 +77,22 @@ class PhoneNumberLogInSerializer(serializers.Serializer):
 
         app_type = get_app_type(self.context['request'])
 
-        if app_type == APP_TYPE_PROVIDER:
+        if app_type == APP_TYPE_STAFF:
 
-            if not user.is_provider:
-                raise ValidationError(_('This account is not a provider account.'))
+            if not user.is_staff:
+                raise ValidationError(_('This account is not a staff account.'))
 
             if not password:
-                raise ValidationError(_('Password is required for provider login.'))
+                raise ValidationError(_('Password is required for staff login.'))
 
             if not user.id_image or not user.paperwork_image:
                 raise ValidationError(
-                    _('Provider documents are incomplete.')
+                    _('Staff documents are incomplete.')
                 )
 
-            if user.status_as_provider != User.STATUS_AS_PROVIDER_ACCEPTED:
+            if user.status_as_staff != User.STATUS_AS_STAFF_ACCEPTED:
                 raise ValidationError(
-                    _('Provider account is not accepted yet.')
+                    _('Staff account is not accepted yet.')
                 )
 
             if not check_password(password, user.password):
@@ -117,7 +117,7 @@ class PhoneNumberLogInSerializer(serializers.Serializer):
         ).data
 
         ret.update(extra_data)
-        if user.is_provider:
-            ret.update(provider_status(user))
+        if user.is_staff:
+            ret.update(staff_status(user))
 
         return ret

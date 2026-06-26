@@ -19,18 +19,18 @@ class CustomUserCreationForm(UserCreationForm):
         fields = (
             'email',
             'phone_number',
-            'is_provider',
+            'is_staff',
         )
 
     def save(self, commit=True):
         user = super().save(commit=False)
         password = self.cleaned_data.get("password1")
-        is_provider = self.cleaned_data.get("is_provider")
+        is_staff = self.cleaned_data.get("is_staff")
         id_image = self.cleaned_data.get("id_image")
         paperwork_image = self.cleaned_data.get("paperwork_image")
 
-        if is_provider and not (password and id_image and paperwork_image):
-            raise forms.ValidationError("A password and images are required for provider users.")
+        if is_staff and not (password and id_image and paperwork_image):
+            raise forms.ValidationError("A password and images are required for staff users.")
 
         if password:
             user.set_password(password)

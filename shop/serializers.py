@@ -1,6 +1,8 @@
 from rest_framework import serializers
-from shop.models import Shop
 from common.audit.variables import audit_fields
+from users.models import User
+from shop.models import Shop, ShopEmployee
+from user_profile.serializers import UserCreateGetProfileSerializer
 
 
 class AdminShopSerializer(serializers.ModelSerializer):
@@ -37,7 +39,7 @@ class AdminShopSerializer(serializers.ModelSerializer):
         return validated_data
     
 
-class ProviderShopSerializer(serializers.ModelSerializer):
+class StaffShopSerializer(serializers.ModelSerializer):
     categories = serializers.StringRelatedField(many=True, read_only=True)
     parent = serializers.StringRelatedField(read_only=True)
 
@@ -63,6 +65,8 @@ class ProviderShopSerializer(serializers.ModelSerializer):
     
     def validate(self, attrs):
         validated_data =  super().validate(attrs)
+        if self.context['request'].user.staff_type == User.STAFF_EMPLOYEE:
+            raise serializers.ValidationError('Employee staff cannot do any action on shops.')
         
         for category in validated_data['categories']:
             if not category.related_to_shop:
@@ -98,4 +102,18 @@ class CustomerShopSerializer(serializers.ModelSerializer):
 
             'is_active',
             'is_base'
+        )
+
+
+class ShopEmployeeSerializer(serializers.ModelSerializer):
+    profile = UserCreateGetProfileSerializer(source='user_profile', read_only=True)
+    shop_name = serializers.CharField(source='shop.name', read_only=True)
+
+    class Meta:
+        model = ShopEmployee
+        fields = (
+            'id',
+            'shop',
+            'shop_name',
+            'profile',
         )

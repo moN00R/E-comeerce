@@ -35,26 +35,36 @@ class UserManager(SafeDeleteManager, BaseUserManager):
 
 class User(AbstractUser, HistoricalAuditModel):
 
-    STATUS_AS_PROVIDER_CHECKED_BY_NO_ONE = 1
-    STATUS_AS_PROVIDER_CHECKED_BY_AI = 2
-    STATUS_AS_PROVIDER_CHECKED_BY_ADMIN = 3
+    STATUS_AS_STAFF_CHECKED_BY_NO_ONE = 1
+    STATUS_AS_STAFF_CHECKED_BY_AI = 2
+    STATUS_AS_STAFF_CHECKED_BY_ADMIN = 3
 
-    STATUS_AS_PROVIDER_CHECKED_BY_CHOICES = (
-        (STATUS_AS_PROVIDER_CHECKED_BY_NO_ONE, 'By No One'),
-        (STATUS_AS_PROVIDER_CHECKED_BY_AI, 'By AI'),
-        (STATUS_AS_PROVIDER_CHECKED_BY_ADMIN, 'By Admin'),
+    STATUS_AS_STAFF_CHECKED_BY_CHOICES = (
+        (STATUS_AS_STAFF_CHECKED_BY_NO_ONE, 'By No One'),
+        (STATUS_AS_STAFF_CHECKED_BY_AI, 'By AI'),
+        (STATUS_AS_STAFF_CHECKED_BY_ADMIN, 'By Admin'),
     )
 
-    STATUS_AS_PROVIDER_NOT = 1
-    STATUS_AS_PROVIDER_NEW = 2
-    STATUS_AS_PROVIDER_ACCEPTED = 3
-    STATUS_AS_PROVIDER_REJECTED = 4
+    STAFF_OWNER = 1
+    STAFF_EMPLOYEE = 2
+    STAFF_NOT = 3
 
-    STATUS_AS_PROVIDER_CHOICES = (
-        (STATUS_AS_PROVIDER_NOT, 'Not Provider'),
-        (STATUS_AS_PROVIDER_NEW, 'New'),
-        (STATUS_AS_PROVIDER_REJECTED, 'Rejected'),
-        (STATUS_AS_PROVIDER_ACCEPTED, 'Accepted'),
+    STAFF_TYPE_CHOICES = (
+        (STAFF_OWNER, 'Owner'),
+        (STAFF_EMPLOYEE, 'Employee'),
+        (STAFF_NOT, 'Not Staff'),
+    )
+
+    STATUS_AS_STAFF_NOT = 1
+    STATUS_AS_STAFF_NEW = 2
+    STATUS_AS_STAFF_ACCEPTED = 3
+    STATUS_AS_STAFF_REJECTED = 4
+
+    STATUS_AS_STAFF_CHOICES = (
+        (STATUS_AS_STAFF_NOT, 'Not Staff'),
+        (STATUS_AS_STAFF_NEW, 'New'),
+        (STATUS_AS_STAFF_REJECTED, 'Rejected'),
+        (STATUS_AS_STAFF_ACCEPTED, 'Accepted'),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -85,14 +95,14 @@ class User(AbstractUser, HistoricalAuditModel):
     language_code = models.CharField(max_length=10, null=True, blank=True)
 
     is_admin = models.BooleanField(default=False)
-    is_provider = models.BooleanField(default=False)
     is_customer = models.BooleanField(default=True)
+    is_staff = models.BooleanField(default=False)
 
-
-    status_as_provider = models.IntegerField(choices=STATUS_AS_PROVIDER_CHOICES, default=STATUS_AS_PROVIDER_NOT)
+    staff_type = models.IntegerField(choices=STAFF_TYPE_CHOICES, default=STAFF_NOT)
+    status_as_staff = models.IntegerField(choices=STATUS_AS_STAFF_CHOICES, default=STATUS_AS_STAFF_NOT)
     rejection_message = models.TextField(null=True, blank=True)    
 
-    stats_as_provider_checked_by = models.PositiveIntegerField(choices=STATUS_AS_PROVIDER_CHECKED_BY_CHOICES, default=STATUS_AS_PROVIDER_CHECKED_BY_NO_ONE)
+    stats_as_staff_checked_by = models.PositiveIntegerField(choices=STATUS_AS_STAFF_CHECKED_BY_CHOICES, default=STATUS_AS_STAFF_CHECKED_BY_NO_ONE)
 
 
     objects = UserManager()

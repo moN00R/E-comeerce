@@ -11,7 +11,7 @@ class AuthUserSerializer(serializers.ModelSerializer):
             'is_active',
             'is_superuser',
             'is_admin',
-            'is_provider',
+            'is_staff',
             'is_customer',
 
             'date_joined',

@@ -15,7 +15,7 @@ class GetFullUserSerializer(serializers.ModelSerializer):
             
             'is_active',
             'is_admin',
-            'is_provider',
+            'is_staff',
             'is_customer',
 
             'date_joined',
@@ -34,8 +34,8 @@ class GetFullUserSerializer(serializers.ModelSerializer):
             'id_image',
             'paperwork_image',
 
-            'status_as_provider',
-            'stats_as_provider_checked_by',
+            'status_as_staff',
+            'stats_as_staff_checked_by',
             'rejection_message',
 
             'language_code',
@@ -59,8 +59,7 @@ class UpdateFullUserSerializer(serializers.ModelSerializer):
             'password',
             
             'is_active',
-            'is_provider',
-            'is_customer',
+            'is_staff',
 
             'email',
             'email_verified',
@@ -70,8 +69,9 @@ class UpdateFullUserSerializer(serializers.ModelSerializer):
 
             'id_image',
             'paperwork_image',
+            'staff_type',
 
-            'status_as_provider',
+            'status_as_staff',
             'rejection_message',
             'language_code',
 
@@ -81,6 +81,8 @@ class UpdateFullUserSerializer(serializers.ModelSerializer):
     
     def validate(self, attrs):
         validated_data = super().validate(attrs)
+        user = self.context['request'].user
+
         password = validated_data.get('password')
         email = validated_data.get('email',)
         id_image = validated_data.get('id_image')
@@ -92,16 +94,22 @@ class UpdateFullUserSerializer(serializers.ModelSerializer):
         if email:
             validated_data['email'] = User.objects.normalize_email(email)
         
-        if validated_data.get('is_provider') == True:
-            if not (id_image and paperwork_image and password):
-                raise ValidationError("A password and id_image and paperwork_image are required for provider users.")
-        else:
-            if (id_image or paperwork_image or password):
-                raise ValidationError("A password and id_image and paperwork_image are not required for customer users.")
+        if user.is_admin:
+            if validated_data.get('is_staff') == True:
+                if validated_data.get('staff_type') == User.STAFF_OWNER:
+                    if not (id_image and paperwork_image and password):
+                            raise ValidationError("A password and id_image and paperwork_image are required for staff users.")
+            else:
+                if (id_image or paperwork_image or password):
+                    raise ValidationError("A password and id_image and paperwork_image are not required for customer users.")
 
-        if validated_data.get('status_as_provider') == User.STATUS_AS_PROVIDER_REJECTED and not validated_data.get('rejection_message'):
-            raise ValidationError('You should set a rejection message')
-    
+            if validated_data.get('status_as_staff') == User.STATUS_AS_STAFF_REJECTED and not validated_data.get('rejection_message'):
+                raise ValidationError('You should set a rejection message')
+        
+        if user.is_staff and user.staff_type == User.STAFF_OWNER:
+            validated_data['is_staff'] = True
+            validated_data['staff_type'] = User.STAFF_EMPLOYEE
+            validated_data['status_as_staff'] = User.STATUS_AS_STAFF_ACCEPTED 
         return validated_data
     
     def to_representation(self, instance):

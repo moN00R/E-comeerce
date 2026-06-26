@@ -5,10 +5,10 @@ from django.contrib.auth.hashers import check_password, make_password
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError, AuthenticationFailed
 from rest_framework_simplejwt.tokens import RefreshToken
-from common.rest_framework.headers import get_app_type, APP_TYPE_PROVIDER, APP_TYPE_CUSTOMER
+from common.rest_framework.headers import get_app_type, APP_TYPE_STAFF, APP_TYPE_CUSTOMER
 from users.models import User
 from users.validators import validate_user, validate_user_code
-from users.methods import get_tokens, provider_status, login
+from users.methods import get_tokens, staff_status, login
 from users.serializers.auth.base import AuthUserSerializer
 from users.verification.phone_number import send_verification_code_phone_number_message_to_user
 from users.verification.documents import virifiy_documents_by_ai # need to implement 
@@ -55,10 +55,10 @@ class SignUpSerializer(serializers.ModelSerializer):
         # NEW USER
         if not user:
 
-            # PROVIDER SIGNUP
-            if app_type == APP_TYPE_PROVIDER:
+            # STAFF SIGNUP
+            if app_type == APP_TYPE_STAFF:
                 if not password:
-                    raise ValidationError(_('Password is required for provider.'))
+                    raise ValidationError(_('Password is required for staff.'))
 
                 validate_password(password)
 
@@ -66,8 +66,9 @@ class SignUpSerializer(serializers.ModelSerializer):
                     email=email,
                     phone_number=phone_number,
                     password=password,
-                    is_provider=True,
-                    status_as_provider=User.STATUS_AS_PROVIDER_NEW,
+                    is_staff=True,
+                    status_as_staff=User.STATUS_AS_STAFF_NEW,
+                    staff_type=User.STAFF_OWNER,
                 )
 
             # CUSTOMER SIGNUP
@@ -88,47 +89,48 @@ class SignUpSerializer(serializers.ModelSerializer):
         if not user.phone_number_verified:
             send_verification_code_phone_number_message_to_user(user)
 
-        # CUSTOMER -> PROVIDER
-        if (app_type == APP_TYPE_PROVIDER and not user.is_provider):
+        # CUSTOMER -> STAFF
+        if (app_type == APP_TYPE_STAFF and not user.is_staff):
             if not password:
-                raise ValidationError(_('Password is required for provider.'))
+                raise ValidationError(_('Password is required for staff.'))
 
             validate_password(password)
 
             user.set_password(password)
-            user.is_provider = True
-            user.status_as_provider = (User.STATUS_AS_PROVIDER_NEW)
+            user.is_staff = True
+            user.status_as_staff = (User.STATUS_AS_STAFF_NEW)
+            user.staff_type = User.STAFF_OWNER
             user.save()
 
             ret = AuthUserSerializer(user,context=self.context).data
 
-            ret.update(provider_status(user))
+            ret.update(staff_status(user))
 
             return ret
 
-        # PROVIDER ENTERING CUSTOMER APP
+        # STAFF ENTERING CUSTOMER APP
 
-        if (app_type == APP_TYPE_CUSTOMER and user.is_provider):
+        if (app_type == APP_TYPE_CUSTOMER and user.is_staff):
 
             ret = AuthUserSerializer(user,context=self.context).data
 
             if user.phone_number_verified:
                 ret.update(login(user))
 
-            if user.is_provider:
-                ret.update(provider_status(user))
+            if user.is_staff:
+                ret.update(staff_status(user))
 
             return ret
 
-        # PROVIDER ALREADY EXISTS
+        # STAFF ALREADY EXISTS
 
-        if (app_type == APP_TYPE_PROVIDER and user.is_provider):
-            raise ValidationError(_('Provider account already exists.'))
+        if (app_type == APP_TYPE_STAFF and user.is_staff):
+            raise ValidationError(_('Staff account already exists.'))
 
         raise ValidationError(_('User already exists.'))
 
 
-class ProviderUploadDocumentsSerializer(serializers.ModelSerializer):
+class StaffUploadDocumentsSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
@@ -149,8 +151,8 @@ class ProviderUploadDocumentsSerializer(serializers.ModelSerializer):
         if not user:
             raise ValidationError(_('User with this phone number does not exist.'))
         
-        if not user.is_provider:
-            raise ValidationError(_('This account is not a provider account.'))
+        if not user.is_staff:
+            raise ValidationError(_('This account is not a staff account.'))
 
         if not id_image or not paperwork_image:
             raise ValidationError(_('Id image and paperwork image are required.'))
@@ -166,7 +168,7 @@ class ProviderUploadDocumentsSerializer(serializers.ModelSerializer):
 
         instance.id_image = id_image
         instance.paperwork_image = paperwork_image
-        instance.status_as_provider = User.STATUS_AS_PROVIDER_NEW
+        instance.status_as_staff = User.STATUS_AS_STAFF_NEW
 
         instance.save()
 
@@ -178,7 +180,8 @@ class ProviderUploadDocumentsSerializer(serializers.ModelSerializer):
 
     def to_representation(self, user):
         ret = AuthUserSerializer(user,context=self.context).data
-        ret.update(provider_status(user))
+        ret.update(staff_status(user))
+        ret.update(login(user))
 
         return ret
 

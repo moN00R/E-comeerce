@@ -1,11 +1,11 @@
 from rest_framework.generics import UpdateAPIView
 from rest_framework.permissions import IsAuthenticated
-from common.rest_framework.permissions import IsProvider
+from common.rest_framework.permissions import IsStaff
 from users.models import User
 from users.views.auth.base import BaseAuthView
 from users.serializers.auth.common import (
     SignUpSerializer,
-    ProviderUploadDocumentsSerializer,
+    StaffUploadDocumentsSerializer,
     RefreshSerializer,
     ChangePasswordSerializer,
     ReSetPasswordSerializer,
@@ -16,9 +16,9 @@ class SignUpView(BaseAuthView):
     serializer_class = SignUpSerializer
 
 
-class ProviderUploadDocumentsView(UpdateAPIView):
+class StaffUploadDocumentsView(UpdateAPIView):
     permission_classes = ()
-    serializer_class = ProviderUploadDocumentsSerializer
+    serializer_class = StaffUploadDocumentsSerializer
 
     def get_object(self):
         phone_number = self.request.data.get('phone_number')
@@ -29,7 +29,7 @@ class RefreshView(BaseAuthView):
 
 
 class ChangePasswordView(UpdateAPIView):
-    permission_classes = (IsAuthenticated, IsProvider)
+    permission_classes = (IsAuthenticated, IsStaff)
     serializer_class = ChangePasswordSerializer
 
     def get_object(self):
@@ -37,7 +37,7 @@ class ChangePasswordView(UpdateAPIView):
 
 
 class ReSetPasswordView(UpdateAPIView):
-    permission_classes = (IsAuthenticated, IsProvider)
+    permission_classes = (IsAuthenticated, IsStaff)
     serializer_class = ReSetPasswordSerializer
 
     def get_object(self):

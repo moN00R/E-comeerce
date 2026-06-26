@@ -115,7 +115,7 @@ class CreateProductValuesSerializer(serializers.ModelSerializer):
 
 # -----------------------------------------------------------------------------------------------------
 
-class ProviderProductSerializer(serializers.ModelSerializer):
+class StaffProductSerializer(serializers.ModelSerializer):
     attributes_values = CreateProductValuesSerializer(many=True, required=False)
     currency = CurrencySerializer(read_only=True)
 
@@ -155,7 +155,7 @@ class ProviderProductSerializer(serializers.ModelSerializer):
             attributes_values=validated_data['attributes_values'],
         )
 
-        if user.is_provider:
+        if user.is_staff:
             if user.user_profile != validated_data['shop'].user_profile:
                 raise serializers.ValidationError('Cant create Product for Shop that you dont owned')
             
