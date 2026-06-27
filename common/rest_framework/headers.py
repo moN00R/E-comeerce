@@ -25,11 +25,13 @@ OS_TYPE_VALUES = (
 APP_TYPE_STAFF = 1 # "Staff",
 APP_TYPE_CUSTOMER = 2 # "User",
 APP_TYPE_ADMIN = 3 # "Admin",
+APP_TYPE_DRIVER = 4 # "Driver",
 
 APP_TYPE_VALUES = (
     APP_TYPE_STAFF,
     APP_TYPE_CUSTOMER,
     APP_TYPE_ADMIN,
+    APP_TYPE_DRIVER,
 )
 
 # -------------------------------------------------------------------------------------------------

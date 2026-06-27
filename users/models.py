@@ -97,6 +97,7 @@ class User(AbstractUser, HistoricalAuditModel):
     is_admin = models.BooleanField(default=False)
     is_customer = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
+    is_driver = models.BooleanField(default=False)
 
     staff_type = models.IntegerField(choices=STAFF_TYPE_CHOICES, default=STAFF_NOT)
     status_as_staff = models.IntegerField(choices=STATUS_AS_STAFF_CHOICES, default=STATUS_AS_STAFF_NOT)
