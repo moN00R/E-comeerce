@@ -52,3 +52,10 @@ class CartItemView(ModelViewSet):
             return CartItem.objects.get(cart=cart, product_id=self.kwargs['pk'])
         except CartItem.DoesNotExist:
             raise NotFound()
+    
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = self.get_serializer(instance)
+        serializer.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+

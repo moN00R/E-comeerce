@@ -29,14 +29,14 @@ class UserAdmin(UserAdmin, AuditModelAdmin):
                     
                     "id_image",
                     "paperwork_image",
-                    
-                    "is_staff",
+            
                     
                     "password1",
                     "password2",
 
                     "is_admin",
                     "is_staff",
+                    "is_driver",
                 ),
             },
         ),

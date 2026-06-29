@@ -115,6 +115,15 @@ class IsStaff(permissions.BasePermission):
         )
 
 
+class IsDriver(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return bool(
+            request.user.is_authenticated and
+            request.user.is_driver and 
+            request.META.get('HTTP_APP_TYPE') == '4'
+        )
+
+
 class IsCustomer(permissions.BasePermission):
     def has_permission(self, request, view):
         return bool(

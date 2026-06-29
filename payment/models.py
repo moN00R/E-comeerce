@@ -9,10 +9,13 @@ class PaymentMethod(AuditModel):
     TYPE_CASH = 1
     TYPE_BANK = 2
     TYPE_SHAM_CASH = 3
+    TYPE_STRIPE = 4 
+
     TYPE_CHOICES = (
         (TYPE_CASH, 'Cash'),
         (TYPE_BANK, 'Bank'),
         (TYPE_SHAM_CASH, 'Sham Cash'),
+        (TYPE_STRIPE, 'Stripe'),
     )
 
     name = models.CharField(max_length=50)
