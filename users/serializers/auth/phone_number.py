@@ -104,6 +104,8 @@ class PhoneNumberLogInSerializer(serializers.Serializer):
                 raise ValidationError(
                     _('This account is not a customer account.')
                 )
+            if password:
+                raise ValidationError(_('Password should not be provided for customer login.'))
 
         if not user.phone_number_verified:
             send_verification_code_phone_number_message_to_user(user)

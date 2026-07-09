@@ -1,8 +1,9 @@
 from rest_framework import serializers
 from common.audit.variables import audit_fields
+from category.models import Category
 from users.models import User
-from shop.models import Shop, ShopEmployee
 from user_profile.serializers import UserCreateGetProfileSerializer
+from shop.models import Shop, ShopEmployee
 
 
 class AdminShopSerializer(serializers.ModelSerializer):
@@ -40,7 +41,7 @@ class AdminShopSerializer(serializers.ModelSerializer):
     
 
 class StaffShopSerializer(serializers.ModelSerializer):
-    categories = serializers.StringRelatedField(many=True, read_only=True)
+    categories = serializers.PrimaryKeyRelatedField(many=True, queryset=Category.objects.all())
     parent = serializers.StringRelatedField(read_only=True)
 
     class Meta:
@@ -67,7 +68,6 @@ class StaffShopSerializer(serializers.ModelSerializer):
         validated_data =  super().validate(attrs)
         if self.context['request'].user.staff_type == User.STAFF_EMPLOYEE:
             raise serializers.ValidationError('Employee staff cannot do any action on shops.')
-        
         for category in validated_data['categories']:
             if not category.related_to_shop:
                 raise serializers.ValidationError(f"The category '{category.name}' is not marked as a valid shop category.")

@@ -6,7 +6,9 @@ from order.models import Order
 from order.serializers import (
     OrderGetSerializer,
     PlaceOrderSerializer,
+    ConfirmShamCashPaymentSerializer,
     ConfirmStripePaymentSerializer,
+    CustomerCancelOrderSerializer,
     DriverUpdateStatusSerializer,
     AdminOrderSerializer,
 )
@@ -38,7 +40,7 @@ class CustomerOrderView(viewsets.ModelViewSet):
     def confirm_stripe_payment(self, request, pk=None):
         order = self.get_object()
 
-        if order.payment_method.type != 4:  # PaymentMethod.TYPE_STRIPE
+        if order.payment_method.type != 4:
             return Response(
                 {'detail': 'This order was not paid with Stripe.'},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -47,6 +49,39 @@ class CustomerOrderView(viewsets.ModelViewSet):
         serializer = ConfirmStripePaymentSerializer(
             data=request.data,
             context={**self.get_serializer_context(), 'order': order},
+        )
+        serializer.is_valid(raise_exception=True)
+        order = serializer.save()
+        return Response(
+            OrderGetSerializer(order, context=self.get_serializer_context()).data,
+            status=status.HTTP_200_OK,
+        )
+    @action(detail=True, methods=['post'], url_path='confirm-sham-cash-payment')
+    def confirm_sham_cash_payment(self, request, pk=None):
+        order = self.get_object()
+        if order.payment_method.type != 3:
+            return Response(
+                {'detail': 'This order was not paid with Sham Cash.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = ConfirmShamCashPaymentSerializer(
+            data=request.data,
+            context={**self.get_serializer_context(), 'order': order},
+        )
+        serializer.is_valid(raise_exception=True)
+        order = serializer.save()
+        return Response(
+            serializer.to_representation(order),
+            status=status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=['post'], url_path='cancel')
+    def cancel(self, request, pk=None):
+        order = self.get_object()
+        serializer = CustomerCancelOrderSerializer(
+            order,
+            data={},
+            context=self.get_serializer_context(),
         )
         serializer.is_valid(raise_exception=True)
         order = serializer.save()
