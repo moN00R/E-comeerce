@@ -27,7 +27,7 @@ class Shop(HistoricalAuditModel):
         if not self.is_base and self.parent is None:
             raise ValidationError({'parent':'the branch shop should have a parent.'})
 
-        if self.user_profile.user.is_staff is None:
+        if not self.user_profile.user.is_staff:
             raise ValidationError({'user_profile':'The owner should be staff.'})            
         
         if self.parent_id == self.id and self.id is not None:

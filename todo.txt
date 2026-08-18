@@ -8,3 +8,15 @@ version app (to change the base url depending on the version and the os_type)
 
 celery configurations
 
+handle Bank payment method in PlaceOrderSerializer (no transaction/stock/driver logic yet, low priority for now)
+
+shop-side order view so shop owners/employees can see and manage orders for their own products
+
+AI document verification (verify_documents_by_ai) — implement later
+
+
+DONE
+----
+banner app: link banners to products (product FK added, mutual-exclusion validation with category re-enabled, serializers/admin updated, migration generated)
+
+turn feedback app into a product review and comment system — repurposed as: half-point rating (1-5) and/or written review, one per user per product, requires a delivered order for that product, average_rating/review_count now shown on product listings

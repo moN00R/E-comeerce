@@ -1,5 +1,8 @@
 {
     "cSpell.words": [
         "jobstores"
-    ]
+    ], 
+    "terminal.integrated.env.osx": {
+        "CLAUDE_CONFIG_DIR": "/Users/nooralhasan/.claude-personal"
+     }
 }

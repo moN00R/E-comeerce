@@ -7,6 +7,8 @@ class FeedbackFilter(filters.FilterSet):
     class Meta:
         model = Feedback
         fields = {
-            'title': FilterLookupExpr.STRING,
+            'product': FilterLookupExpr.OTHER,
+            'user': FilterLookupExpr.OTHER,
+            'rating': FilterLookupExpr.NUMBER,
             'body': FilterLookupExpr.STRING,
         }

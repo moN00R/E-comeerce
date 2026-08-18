@@ -28,14 +28,8 @@ class GetAdminPaymentMethodSerializer(serializers.ModelSerializer):
             'type',
             'icon',
             'active',
-            'subscriptions_count',
             *audit_fields,
         )
-
-    subscriptions_count = serializers.SerializerMethodField()
-
-    def get_subscriptions_count(self, instance):
-        return len(instance.subscriptions.all())
 
 
 class AdminPaymentMethodSerializer(serializers.ModelSerializer):

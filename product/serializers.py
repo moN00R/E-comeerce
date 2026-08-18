@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers, exceptions
 from common.audit.variables import audit_fields
 from translation.methods import translate, translation_field_required_kwargs
@@ -25,7 +26,11 @@ class GetProductValueSerializer(serializers.ModelSerializer):
 class BaseProductAttributeGetterSerializer():
     def get_attributes_values(self, instance):
         dict_attributes_values = {}
-        values = instance.values.prefetch_related('attribute__choices')
+        # instance.values.all() (rather than re-querying with
+        # .prefetch_related here) lets this reuse the
+        # values__attribute__choices prefetch done by the viewset's
+        # queryset, instead of issuing a fresh query per product.
+        values = instance.values.all()
         for value in values:
             attribute = value.attribute
             attribute_id = str(attribute.id)
@@ -54,10 +59,12 @@ class ProductImageSerializer(serializers.ModelSerializer):
         )
     
     def validate(self, attrs):
+        from shop.methods import get_staff_shops
+
         product = attrs.get('product')
         user = self.context['request'].user
         if product and not user.is_admin:
-            if product and product.user_profile != user.user_profile:
+            if not get_staff_shops(user).filter(id=product.shop_id).exists():
                 raise exceptions.PermissionDenied("you don't have permission to update this product.")
         return super().validate(attrs)
     
@@ -82,14 +89,30 @@ class GetProductSerializer(BaseProductAttributeGetterSerializer, serializers.Mod
             'rejection_message',
             'images',
             'attributes_values',
+            'is_favorite',
+            'average_rating',
+            'review_count',
             *audit_fields,
         )
-    
+
     category = CategorySerializer()
     currency = CurrencySerializer()
     images = ProductImageSerializer(many=True)
     attributes_values = serializers.SerializerMethodField()
     shop = CustomerShopSerializer(read_only=True)
+    is_favorite = serializers.SerializerMethodField()
+    average_rating = serializers.SerializerMethodField()
+    review_count = serializers.SerializerMethodField()
+
+    def get_is_favorite(self, instance):
+        return getattr(instance, 'is_favorite', False)
+
+    def get_average_rating(self, instance):
+        value = getattr(instance, 'average_rating', None)
+        return round(value, 2) if value is not None else None
+
+    def get_review_count(self, instance):
+        return getattr(instance, 'review_count', 0)
 
 # -----------------------------------------------------------------------------------------------------
 
@@ -146,6 +169,14 @@ class StaffProductSerializer(serializers.ModelSerializer):
         }
         
     
+    def validate_status(self, value):
+        if value not in (Product.STATUS_DRAFT, Product.STATUS_PENDING):
+            raise serializers.ValidationError(
+                'A product can only be saved as draft or submitted for review here. '
+                'Approving or rejecting a product is done by an admin.'
+            )
+        return value
+
     def validate(self, attrs):
         user = self.context['request'].user
         validated_data = super().validate(attrs)
@@ -158,18 +189,20 @@ class StaffProductSerializer(serializers.ModelSerializer):
         if user.is_staff:
             if user.user_profile != validated_data['shop'].user_profile:
                 raise serializers.ValidationError('Cant create Product for Shop that you dont owned')
-            
+
         if validated_data['shop'].child_shops.exists() or validated_data['shop'].is_base:
             raise serializers.ValidationError('Cant create product for Base Branch (parent Shop)')
-        
+
         if not validated_data['quantity']:
             raise serializers.ValidationError('Quantity is required')
 
         return validated_data
-    
+
 
     def create(self, validated_data):
         attributes_values = validated_data.pop('attributes_values')
+        if validated_data.get('status') == Product.STATUS_PENDING:
+            validated_data['submitted_at'] = timezone.now()
         product = super().create(validated_data)
         values_objs = [
             ProductValue(
@@ -189,6 +222,8 @@ class StaffProductSerializer(serializers.ModelSerializer):
         attributes_values = validated_data.pop('attributes_values')
         if product.status in [Product.STATUS_PENDING, Product.STATUS_ACCEPTED, Product.STATUS_REJECTED]:
             product.status = Product.STATUS_DRAFT
+        if validated_data.get('status') == Product.STATUS_PENDING:
+            validated_data['submitted_at'] = timezone.now()
         product = super().update(product, validated_data)
         ProductValue.objects.filter(product=product, attribute__in=[attribute_value['attribute'] for attribute_value in attributes_values]).delete()
         values_objs = [
@@ -204,6 +239,41 @@ class StaffProductSerializer(serializers.ModelSerializer):
         ]
         ProductValue.objects.bulk_create(values_objs)
         return product
+
+    def to_representation(self, instance):
+        return GetProductSerializer(instance, context=self.context).data
+
+# -----------------------------------------------------------------------------------------------------
+
+class AdminProductSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Product
+        fields = (
+            'status',
+            'rejection_message',
+        )
+
+    def validate_status(self, value):
+        if self.instance.status != Product.STATUS_PENDING:
+            raise serializers.ValidationError('Only a product pending review can be approved or rejected.')
+        if value not in (Product.STATUS_ACCEPTED, Product.STATUS_REJECTED):
+            raise serializers.ValidationError('Status must be either accepted or rejected.')
+        return value
+
+    def validate(self, attrs):
+        validated_data = super().validate(attrs)
+        if validated_data.get('status') == Product.STATUS_REJECTED and not validated_data.get('rejection_message'):
+            raise serializers.ValidationError({'rejection_message': 'A rejection message is required when rejecting a product.'})
+        return validated_data
+
+    def update(self, instance, validated_data):
+        status = validated_data.get('status')
+        if status == Product.STATUS_ACCEPTED:
+            instance.accepted_at = timezone.now()
+            validated_data['rejection_message'] = None
+        elif status == Product.STATUS_REJECTED:
+            instance.rejected_at = timezone.now()
+        return super().update(instance, validated_data)
 
     def to_representation(self, instance):
         return GetProductSerializer(instance, context=self.context).data

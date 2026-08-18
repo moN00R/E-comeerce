@@ -66,8 +66,11 @@ class StaffShopSerializer(serializers.ModelSerializer):
     
     def validate(self, attrs):
         validated_data =  super().validate(attrs)
-        if self.context['request'].user.staff_type == User.STAFF_EMPLOYEE:
+        user = self.context['request'].user
+        if user.staff_type == User.STAFF_EMPLOYEE:
             raise serializers.ValidationError('Employee staff cannot do any action on shops.')
+        if user.staff_type == User.STAFF_OWNER and user.status_as_staff != User.STATUS_AS_STAFF_ACCEPTED:
+            raise serializers.ValidationError('Your staff account is not approved yet. Please wait for admin approval before setting up your shop.')
         for category in validated_data['categories']:
             if not category.related_to_shop:
                 raise serializers.ValidationError(f"The category '{category.name}' is not marked as a valid shop category.")

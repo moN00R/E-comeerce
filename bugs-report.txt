@@ -1,0 +1,340 @@
+BUGS & LOGIC REPORT
+Generated: 2026-08-15
+Last updated: 2026-08-16
+Scope: users, user_profile, shop, product, category, attribute, cart, order, payment, transaction, address, banner
+
+
+=====================================================================
+CONFIRMED CODE BUGS
+=====================================================================
+
+1. [FIXED] payment/views.py — AdminPaymentMethodViewSet referenced a
+   nonexistent `subscriptions` relation (leftover from another project).
+   Removed subscriptions_count field and the prefetch_related call.
+
+2. [FIXED] product/views.py — ProductImageViewSet.get_queryset filtered on
+   a nonexistent `Shop.user` field. Rewritten to scope through
+   shop.methods.get_staff_shops() — see item 8.
+
+3. [FIXED] user_profile/serializers.py — UserUpdateProfileSerializer.update()
+   did attribute access on a plain dict (user_data.phone_number etc.) instead
+   of the local variables, and `paperwork` didn't match the real field name
+   `paperwork_image`. Fixed throughout.
+
+4. [FIXED] users/serializers/user/nested.py — TinyUserSerializer.Meta had
+   `kwarg = {...}` instead of `extra_kwargs = {...}`, so `rejection_message`
+   wasn't actually read-only. Renamed to `extra_kwargs`.
+
+5. [LEFT AS-IS, by request] users/management/commands/createsuperuser.py —
+   phone_number is required on User but the command never collects/passes it.
+
+6. [FIXED] product/views.py — leftover `print(favorite_product)` debug
+   statement in CustomerProductViewSet.switch_favorite. Removed.
+
+7. [FIXED] Unguarded `user.user_profile` access — raises
+   RelatedObjectDoesNotExist (not None) when no profile exists yet, so
+   `if not user_profile:` guards never ran. Fixed in address/views.py,
+   address/serializers.py, shop/views.py, using
+   getattr(user, 'user_profile', None).
+
+   BONUS: product/serializers.py — ProductImageSerializer.validate()
+   referenced `product.user_profile`, which doesn't exist (only
+   `product.shop` does). Broke image upload for everyone, including owners
+   on their own products. Fixed via get_staff_shops().
+
+20. [FIXED, found this round] product/views.py — CustomerProductViewSet's
+    `favorites` action does `return Response(serializer.data)` but `Response`
+    was never imported in this file — calling GET .../favorites/ with an
+    empty page would raise NameError. Added the import.
+
+21. [FIXED, found this round] users/serializers/auth/phone_number.py —
+    PhoneNumberLogInSerializer required id_image + paperwork_image +
+    status_as_staff == ACCEPTED for ANY staff password login — including
+    employees, who (by design, see item 11) never have documents and are
+    force-ACCEPTED at creation. This made employee password login
+    permanently impossible, contradicting the described flow ("employee just
+    logs in with the credentials the owner gave them"). Fixed: the
+    documents/acceptance check now only applies to staff_type == OWNER.
+
+22. [FIXED, found this round] Same serializer had no branch at all for
+    APP_TYPE_DRIVER — a request with app-type: driver fell through with zero
+    validation (no is_driver check), so any user could authenticate as if
+    through the driver app. Added a proper driver branch (is_driver + password
+    check), matching the owner/employee/customer branches.
+
+
+=====================================================================
+SECURITY / AUTHORIZATION GAPS
+=====================================================================
+
+8. [FIXED] product/views.py — ProductViewSet had no shop scoping at all —
+   any staff account (owner or employee, from ANY shop) could
+   retrieve/update/delete any other shop's product by ID.
+   Added shop/methods.py::get_staff_shops(user) — shops a user owns, or is
+   employed at (via ShopEmployee), or empty otherwise. Used by
+   ProductViewSet, ProductImageViewSet, ProductImageSerializer.validate,
+   and shop/views.py (StaffShopView, my_employees). Also dropped the old
+   `status=STATUS_ACCEPTED`-only filter so owners/employees can see and
+   manage their own DRAFT/PENDING/REJECTED products too. This only changes
+   read/manage scoping — the existing rule that only OWNERs (not employees)
+   can create/edit shops or products was left untouched.
+
+9. [FIXED] users/views/auth/common.py — StaffUploadDocumentsView.get_object
+   used to trust `phone_number` from the request body instead of
+   request.user — any authenticated staff account could overwrite another
+   staff user's documents. Now uses request.user directly. This needed the
+   token-issuance change in item 11 first (a brand-new owner previously had
+   no token at all until fully accepted, which would have locked them out of
+   this exact endpoint) — both fixed together this round. See "Staff
+   onboarding flow" below for the full picture.
+
+
+=====================================================================
+STAFF ONBOARDING / LOGIN FLOW — reworked to match the intended design
+=====================================================================
+
+You described the intended flow as:
+  - OWNER: signs up (phone + email + password) -> uploads ID + paperwork ->
+    waits for admin approval -> once accepted, can log in and set up a shop.
+  - EMPLOYEE: never signs up. The owner creates the employee account (tied
+    to their shop) and hands over the credentials; the employee just logs in
+    with them — the owner creating the account IS the approval.
+  - DRIVER: admin creates the account directly and hands over credentials;
+    driver just logs in.
+
+That's now what happens end to end. Specifically:
+
+- users/methods.py — verify_phone_number() used to only issue a login token
+  to an OWNER if they already had id_image + paperwork_image + status ==
+  ACCEPTED — which is circular, since uploading those documents required
+  being authenticated. Now everyone gets a token right after phone
+  verification (interim session for a new owner — just enough to reach the
+  document-upload step), employees/customers unaffected since they already
+  worked this way.
+
+- users/serializers/auth/common.py + users/views/auth/common.py —
+  StaffUploadDocumentsView now identifies the user via request.user (the
+  interim token from above), not a client-supplied phone number. Closes
+  item 9.
+
+- shop/serializers.py — StaffShopSerializer.validate() now rejects shop
+  creation/editing from an OWNER whose status_as_staff isn't ACCEPTED yet
+  ("Your staff account is not approved yet..."). Previously an unaccepted
+  owner could already create a shop through this endpoint, which
+  contradicted "after admin approval he can start setting up his shop".
+  Employees are unaffected (already blocked from shop actions entirely,
+  unchanged).
+
+- Admin approval itself needed no new endpoint — PATCH
+  /admin-profiles/{id}/ with {"user": {"status_as_staff": 3}} (or 4 +
+  rejection_message to reject) already works via the existing
+  AdminProfileSerializer/UpdateFullUserSerializer path.
+
+- Confirmed correct and left alone: employees are force-ACCEPTED at
+  creation with no separate approval step (UpdateFullUserSerializer's
+  owner-creates-employee override) — this matches "owner creating the
+  account is the approval," per your description.
+
+
+=====================================================================
+NEW FEATURES ADDED THIS ROUND
+=====================================================================
+
+12. [DONE] Admin product moderation endpoint.
+    New AdminProductViewSet (GET/PATCH only) at /admin-products/, gated by
+    IsAdmin, with filterset_fields = ('status', 'shop'). New
+    AdminProductSerializer: only allows a product currently PENDING to move
+    to ACCEPTED or REJECTED, requires rejection_message when rejecting,
+    stamps accepted_at/rejected_at. To make this meaningful,
+    StaffProductSerializer.validate_status() now restricts shop owners to
+    only ever setting DRAFT or PENDING themselves ("submit for review") —
+    they can no longer set ACCEPTED/REJECTED directly. submitted_at is now
+    stamped when a product is moved to PENDING.
+
+13. [DONE] Driver cash-collection confirmation.
+    New POST /orders/driver/{id}/confirm-cash-payment/ action (new
+    ConfirmCashPaymentSerializer). Only usable once an order is DELIVERED
+    and paid by cash; flips the matching pending cash Transaction to
+    SUCCESS. Rejects if already confirmed or if the order wasn't cash.
+
+17. [DONE] Banner listing is now public — removed the IsUser permission
+    requirement from BannerViewSet (you're likely adding a guest mode, so
+    this shouldn't require login, matching category/attribute/payment-method).
+
+18. [DONE, with a bug fixed in your own edit] You'd already added an
+    expired_at filter and select_related to BannerViewSet — good call, but
+    `expired_at__gt=timezone.now()` silently excluded every banner with
+    expired_at = NULL (no expiry set), since SQL NULL comparisons are never
+    true. Fixed with Q(expired_at__isnull=True) | Q(expired_at__gt=now()).
+    Also moved timezone.now() into get_queryset() — as a class-level
+    `queryset =` attribute it would've been evaluated once at server startup
+    and frozen forever, not per-request.
+
+16. [DONE — your fix, reviewed] Shop.clean()'s `if not
+    self.user_profile.user.is_staff:` is correct.
+
+
+=====================================================================
+QUERYSET / N+1 AUDIT (requested this round)
+=====================================================================
+
+Went through every view's queryset/get_queryset against what its serializer
+actually renders (nested vs. plain-PK fields). Fixed the ones that were
+missing select_related/prefetch_related for data that IS rendered nested:
+
+- product/views.py — added a shared with_product_related() helper (used by
+  ProductViewSet, CustomerProductViewSet, AdminProductViewSet):
+  select_related('category', 'currency', 'shop', 'shop__user_profile',
+  'shop__parent') + prefetch_related('images', 'shop__categories',
+  'values__attribute__choices'). This was the biggest gap — GetProductSerializer
+  nests category, currency, shop (itself nested 2 more levels), images, and
+  attribute values, and none of it was prefetched before.
+  Also fixed BaseProductAttributeGetterSerializer.get_attributes_values to
+  read instance.values.all() instead of instance.values.prefetch_related(...)
+  — the latter always issued a fresh query per product regardless of what the
+  view prefetched, defeating the point of prefetching at the queryset level.
+
+- attribute/views.py — both AttributeViewSet and AdminAttributeViewSet render
+  a nested `choices` list; neither prefetched it. Added
+  prefetch_related('choices') to both.
+
+- user_profile/views.py — UserCreateGetProfileSerializer nests `user` and a
+  computed `addresses` list; ProfileView.get_queryset and
+  AdminProfileView.queryset had neither. Added select_related('user') +
+  prefetch_related('addresses') to both.
+
+Reviewed and left alone (already correct, or nothing nested is rendered):
+order (all three views already prefetch what's needed — note: 'product'/'shop'
+on OrderItemGetSerializer are plain PK fields, so the existing
+prefetch_related('items__product', 'items__shop') is technically unnecessary,
+harmless, not changed), transaction (order field is plain PK, select_related
+not needed but harmless, not changed), category/TreeCategorySerializer
+(recursive get_children() is inherently N+1 per tree level — normal for a
+shallow admin-configured category tree, not worth restructuring right now),
+notification, feedback, cart, address, banner, nation, logger, content_type,
+shop (AdminShopView/CustomerShopView already had select_related/prefetch;
+StaffShopView already covered via get_staff_shops()).
+
+
+=====================================================================
+RESOLVED THIS ROUND
+=====================================================================
+
+10. [DONE — Option A] users/backends.py — AdminEmailBackend /
+    AdminPhoneNumberBackend now also require user.is_admin before
+    authenticating into /admin/. Shop staff (is_staff=True but not
+    is_admin) can no longer log into the Django admin site at all. Field
+    naming (`is_staff` still doubling as "shop staff") is unchanged
+    underneath — Option B from before is still on the table as a later
+    cleanup if you ever want it, just not needed to close the actual gap.
+
+11. Employee acceptance — resolved as *intentional* per your flow
+    description (owner creating the account is the approval); the login
+    logic was updated to actually match that (see item 21 and the
+    "Staff onboarding" section above).
+
+14. [DONE] Stock reservation timing — confirmed your instinct is right:
+    don't decrement stock for Stripe/ShamCash until payment actually
+    completes, otherwise an abandoned cart-to-payment flow (add to cart,
+    place order, back out at the Stripe/ShamCash screen, never return) would
+    hold stock hostage forever. Kept that as-is. Two things needed fixing
+    around it:
+      - There was ALREADY a scheduler job (scheduler/schedular.py, runs
+        hourly via the apscheduler setup — no Celery needed) that
+        auto-cancels PENDING Stripe/ShamCash orders after 24h. It just had
+        two gaps: it never touched the matching Transaction (left stuck at
+        PENDING forever), and for Stripe specifically it would blindly
+        cancel even if the payment had actually succeeded but the client
+        just never called the confirm endpoint back (app crash, lost
+        connection, etc. — money taken, order silently cancelled). Fixed:
+        now marks the transaction FAILED on a real cancellation, and for
+        Stripe checks with Stripe first — if it turns out the payment did
+        succeed, it fulfills the order instead of cancelling a paid one.
+      - The real race condition (two pending payments both passing the
+        stock check on the last unit, one of them then overselling or
+        crashing at confirm-time) is now handled explicitly instead of
+        silently: order/serializers.py has a new
+        fulfill_or_refund_stripe_payment() used by both the manual
+        confirm-stripe-payment endpoint and the scheduler's self-heal path.
+        If stock ran out between order placement and payment confirmation,
+        since Stripe money is already captured by that point, it now
+        auto-refunds via Stripe, marks the order CANCELLED, and records the
+        refund — instead of oversetting quantity or crashing. ShamCash gets
+        the equivalent treatment, minus the auto-refund (no programmatic way
+        to refund ShamCash) — it flags a PENDING refund transaction for an
+        admin to handle manually, same pattern already used for the
+        existing overpayment case in that same serializer.
+
+15. try_assign_driver — confirmed intentional ("first free driver"), left
+    exactly as-is, no change made.
+
+19. [DONE] Both parts fixed:
+      - common/model_fields/document.py (DocumentField) and
+        common/model_fields/birthdate.py (BirthdateField) now dedupe their
+        default validators instead of unconditionally appending them on
+        every __init__ call, matching the pattern common/model_fields/svg.py
+        already used correctly. Generated the one-time cleanup migrations
+        this exposed (product, users, user_profile, banner — including the
+        HistoricalProduct.cover_image field, which had the exact same issue)
+        and applied them against the dev DB. `makemigrations --check` is now
+        fully clean — no more drift.
+      - Category tree N+1: TreeCategoryViewSet's queryset now does
+        prefetch_related('children', 'children__children', ... x5 — matches
+        the max chain depth of 5 enforced in Category.clean()). The
+        recursive get_children() already called instance.children.all(),
+        so it picks up the prefetch cache automatically — no serializer
+        change needed. Verified with query-counting: a full tree fetch now
+        takes 2 queries total regardless of tree size, versus 1-per-node
+        before.
+
+23. [FIXED, found this round] users/serializers/auth/email.py —
+    EmailLogInSerializer had the exact same bug as item 21
+    (PhoneNumberLogInSerializer), just in the email-login sibling: it
+    required id_image + paperwork_image + status_as_staff == ACCEPTED for
+    ANY staff email login, including employees. Found while reviewing an
+    edit you'd made to this file (adding the `is_admin` guard, which is
+    correct and left as-is). Applied the same owner-only fix here — also
+    fixed `or` -> `and` on the document check (was only requiring one of
+    id_image/paperwork_image present, not both, inconsistent with the
+    phone-login version).
+
+MID-TASK REQUEST — feedback/serializers.py: FeedbackWriteSerializer now
+makes `product` read_only whenever updating an existing review (not on
+create) — if a client sends `product` in a PATCH body it's silently
+ignored, not an error, and the review keeps its original product. Only
+rating/body are editable after creation. Verified directly (product ends up
+absent from validated_data on update, present and required on create).
+
+
+=====================================================================
+STILL OPEN / NOT BUILT (no code written)
+=====================================================================
+
+- Shop-side order view (todo.txt) — still NOT built. This is a different
+  thing from the shop-scoping fix in item 8: item 8 scoped PRODUCTS
+  (ProductViewSet/ProductImageViewSet) to a staff member's own shop.
+  There is still no endpoint at all for a shop owner/employee to see or
+  manage ORDERS containing their products — order/views.py only has
+  Customer/Driver/Admin order views. Confirmed by re-checking just now:
+  no Staff/Shop order view exists anywhere. Let me know when you want this
+  one built.
+
+- Bank payment method in PlaceOrderSerializer — left for later, as you said.
+
+- Feedback app naming — "Feedback" the model/app/URLs (`feedbacks`,
+  `admin-feedbacks`) is now fully a product-review system, not generic
+  feedback, but I kept the old name rather than renaming it. Reasoning: a
+  proper rename means Django's RenameModel migration operation, and this
+  model uses simple_history (auto-generates a HistoricalFeedback shadow
+  model) — renaming the base model without also correctly renaming its
+  historical counterpart is easy to get subtly wrong, and I didn't want to
+  gamble on that without you weighing in first. Everything about the
+  feature itself works correctly under the "Feedback" name (verified
+  end-to-end against the real dev DB last round) — this is purely a
+  cosmetic/API-naming question, not a bug. If you want it renamed to
+  Review/ProductReview (model + URLs), that's a small, doable follow-up —
+  just flagging the migration risk so it's a deliberate choice, not an
+  oversight.
+
+5. [LEFT AS-IS, confirmed by you] createsuperuser command missing
+   phone_number — not touched.

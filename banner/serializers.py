@@ -12,21 +12,21 @@ class AdminBannerSerializer(serializers.ModelSerializer):
             'image', 
             'is_active',
             'expired_at',
-            # 'product_id',
+            'product_id',
             'category_id',
             *audit_fields,
         ]
-    
+
 
 class BannerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Banner
         fields = [
-            'id', 
-            'title', 
-            'image', 
+            'id',
+            'title',
+            'image',
             'is_active',
             'expired_at',
-            # 'product_id',
+            'product_id',
             'category_id',
         ]

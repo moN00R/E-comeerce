@@ -10,6 +10,7 @@ from order.serializers import (
     ConfirmStripePaymentSerializer,
     CustomerCancelOrderSerializer,
     DriverUpdateStatusSerializer,
+    ConfirmCashPaymentSerializer,
     AdminOrderSerializer,
 )
 
@@ -92,7 +93,7 @@ class CustomerOrderView(viewsets.ModelViewSet):
 
 
 class DriverOrderView(viewsets.ModelViewSet):
-    http_method_names = ('get', 'patch')
+    http_method_names = ('get', 'patch', 'post')
     permission_classes = (IsDriver,)
 
     def get_queryset(self):
@@ -111,6 +112,21 @@ class DriverOrderView(viewsets.ModelViewSet):
         if self.request.method == 'GET':
             return OrderGetSerializer
         return DriverUpdateStatusSerializer
+
+    @action(detail=True, methods=['post'], url_path='confirm-cash-payment')
+    def confirm_cash_payment(self, request, pk=None):
+        order = self.get_object()
+        serializer = ConfirmCashPaymentSerializer(
+            order,
+            data={},
+            context=self.get_serializer_context(),
+        )
+        serializer.is_valid(raise_exception=True)
+        order = serializer.save()
+        return Response(
+            OrderGetSerializer(order, context=self.get_serializer_context()).data,
+            status=status.HTTP_200_OK,
+        )
 
 
 class AdminOrderView(viewsets.ModelViewSet):

@@ -13,7 +13,7 @@ class TinyUserSerializer(serializers.ModelSerializer):
             'paperwork_image',
             'rejection_message',
         )
-        kwarg = {
+        extra_kwargs = {
             'rejection_message': {
                 'read_only': True,
                 'required':False

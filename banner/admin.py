@@ -5,10 +5,10 @@ from banner.models import Banner
 @admin.register(Banner)
 class BannerAdmin(admin.ModelAdmin):
     list_display = [
-        'title', 
-        'expired_at', 
+        'title',
+        'expired_at',
         'is_active',
-        # 'product_id', 
+        'product_id',
         'category_id'
     ]
 
@@ -19,15 +19,15 @@ class BannerAdmin(admin.ModelAdmin):
 
     fieldsets = (( 'General', {
         'fields': (
-            'title', 
-            'image', 
-            'expired_at', 
-            'is_active', 
-            # 'product_id', 
+            'title',
+            'image',
+            'expired_at',
+            'is_active',
+            'product_id',
             'category_id'
             )
     }),
-    
+
     )
     
     ordering = ['created_at']

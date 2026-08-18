@@ -20,10 +20,12 @@ class ProfileView(CreateAPIView, RetrieveUpdateAPIView):
     serializer_class = UserCreateGetProfileSerializer
 
     def get_object(self):
-        return UserProfile.objects.get(user=self.request.user)
+        return self.get_queryset().get()
 
     def get_queryset(self):
-        return UserProfile.objects.filter(user=self.request.user)
+        return UserProfile.objects.filter(user=self.request.user)\
+            .select_related('user')\
+            .prefetch_related('addresses')
 
     def get_serializer_class(self):
         if self.request.method in ['GET', 'POST']:
@@ -35,7 +37,7 @@ class AdminProfileView(ModelViewSet):
     http_method_names = ['get', 'put', 'patch', 'post']
     permission_classes = (IsAdmin, )
     serializer_class = AdminProfileSerializer
-    queryset = UserProfile.objects.all()
+    queryset = UserProfile.objects.all().select_related('user').prefetch_related('addresses')
 
     @action(detail=False, methods=['get', 'post', 'patch'], url_path='me')
     def manage_my_profile(self, request, *args, **kwargs):

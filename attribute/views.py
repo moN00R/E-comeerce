@@ -13,7 +13,7 @@ from attribute.serializers import (
 class AdminAttributeViewSet(ModelViewSet):
     permission_classes = (IsAdmin, ModelPermissions)
     permission_models = Attribute
-    queryset = Attribute.objects.all().select_related('category')
+    queryset = Attribute.objects.all().select_related('category').prefetch_related('choices')
     filterset_class = AttributeFilter
     serializer_class_method_map = {
         'GET': GetAdminAttributeSerializer,
@@ -28,6 +28,6 @@ class AdminAttributeViewSet(ModelViewSet):
 
 class AttributeViewSet(ModelViewSet):
     http_method_names = ['get']
-    queryset = Attribute.objects.filter(is_active=True)
+    queryset = Attribute.objects.filter(is_active=True).prefetch_related('choices')
     filterset_class = AttributeFilter
     serializer_class = AttributeSerializer

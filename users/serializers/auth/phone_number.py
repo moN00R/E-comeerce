@@ -3,7 +3,7 @@ from django.contrib.auth.hashers import check_password
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
-from common.rest_framework.headers import get_app_type, APP_TYPE_CUSTOMER, APP_TYPE_STAFF
+from common.rest_framework.headers import get_app_type, APP_TYPE_CUSTOMER, APP_TYPE_STAFF, APP_TYPE_DRIVER
 from users.models import User
 from users.validators import validate_phone_number_login, validate_user_code
 from users.methods import login, verify_phone_number, staff_status
@@ -85,15 +85,16 @@ class PhoneNumberLogInSerializer(serializers.Serializer):
             if not password:
                 raise ValidationError(_('Password is required for staff login.'))
 
-            if not user.id_image or not user.paperwork_image:
-                raise ValidationError(
-                    _('Staff documents are incomplete.')
-                )
+            if user.staff_type == User.STAFF_OWNER:
+                if not user.id_image or not user.paperwork_image:
+                    raise ValidationError(
+                        _('Staff documents are incomplete.')
+                    )
 
-            if user.status_as_staff != User.STATUS_AS_STAFF_ACCEPTED:
-                raise ValidationError(
-                    _('Staff account is not accepted yet.')
-                )
+                if user.status_as_staff != User.STATUS_AS_STAFF_ACCEPTED:
+                    raise ValidationError(
+                        _('Staff account is not accepted yet.')
+                    )
 
             if not check_password(password, user.password):
                 raise ValidationError(INCORRECT_LOGIN_DATA)
@@ -106,6 +107,17 @@ class PhoneNumberLogInSerializer(serializers.Serializer):
                 )
             if password:
                 raise ValidationError(_('Password should not be provided for customer login.'))
+
+        elif app_type == APP_TYPE_DRIVER:
+
+            if not user.is_driver:
+                raise ValidationError(_('This account is not a driver account.'))
+
+            if not password:
+                raise ValidationError(_('Password is required for driver login.'))
+
+            if not check_password(password, user.password):
+                raise ValidationError(INCORRECT_LOGIN_DATA)
 
         if not user.phone_number_verified:
             send_verification_code_phone_number_message_to_user(user)

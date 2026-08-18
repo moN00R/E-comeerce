@@ -8,15 +8,17 @@ from feedback.models import Feedback
 class FeedbackAdmin(AuditModelAdmin):
     list_display = (
         'id',
-        'title',
+        'user',
+        'product',
+        'rating',
         'body',
         *audit_fields,
     )
     list_filter = (
+        'rating',
         *audit_fields,
     )
     search_fields = (
-        'title',
         'body',
     )
     ordering = (

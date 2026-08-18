@@ -10,15 +10,17 @@ User = get_user_model()
 
 @receiver(post_save, sender=Feedback, weak=False)
 def feedback_handler(**kwargs):
-    # feedback:Feedback = kwargs['instance']
+    if not kwargs.get('created'):
+        return
+
     admins = list(User.objects.filter(is_admin=True))
     default_translated_push_notifications(
         users=admins,
         save=True,
         data={
             'title_ar': 'مراجعة',
-            'title_en': 'Feedback',
+            'title_en': 'Review',
             'body_ar': 'هناك مراجعة جديدة',
-            'body_en': 'There is a new feedback.',
+            'body_en': 'There is a new product review.',
         }
     )

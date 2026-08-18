@@ -32,6 +32,16 @@ class UserCategoryViewSet(ModelViewSet):
 
 class TreeCategoryViewSet(ModelViewSet):
     http_method_names = ('get',)
-    queryset = Category.objects.all()
+    # Category.clean() caps a parent chain at 5 deep, so 5 levels of
+    # 'children' prefetch covers every possible tree — get_children() then
+    # reads instance.children.all() straight off this prefetch cache instead
+    # of issuing a fresh query per node.
+    queryset = Category.objects.all().prefetch_related(
+        'children',
+        'children__children',
+        'children__children__children',
+        'children__children__children__children',
+        'children__children__children__children__children',
+    )
     filterset_class = CategoryFilter
     serializer_class = TreeCategorySerializer

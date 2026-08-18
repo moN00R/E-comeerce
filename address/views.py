@@ -11,7 +11,7 @@ class AddressView(ModelViewSet):
     serializer_class = AddressGetSerializer
 
     def get_queryset(self):
-        user_profile = self.request.user.user_profile
+        user_profile = getattr(self.request.user, 'user_profile', None)
         if not user_profile:
             return Address.objects.none()
         return Address.objects.filter(user_profile=user_profile)\

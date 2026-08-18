@@ -18,7 +18,7 @@ class PaymentMethodViewSet(ModelViewSet):
 class AdminPaymentMethodViewSet(ModelViewSet):
     permission_classes = (ModelPermissions, IsAdmin)
     permission_models = (PaymentMethod, )
-    queryset = PaymentMethod.objects.all().prefetch_related('subscriptions')
+    queryset = PaymentMethod.objects.all()
     
     def get_serializer_class(self):
         if self.request.method == 'GET':

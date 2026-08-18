@@ -6,6 +6,7 @@ from users.verification.phone_number import send_verification_code_phone_number_
 from users.models import User
 from user_profile.serializers import AdminProfileSerializer, UserCreateGetProfileSerializer
 from shop.models import Shop, ShopEmployee
+from shop.methods import get_staff_shops
 from shop.serializers import (
     AdminShopSerializer,
     StaffShopSerializer,
@@ -29,16 +30,10 @@ class StaffShopView(viewsets.ModelViewSet):
     serializer_class = StaffShopSerializer
 
     def get_queryset(self):
-        user = self.request.user
-        if user.staff_type == User.STAFF_OWNER:
-            return Shop.objects.filter(user_profile=user.user_profile).select_related('parent')\
-            .prefetch_related('categories')
-        elif user.staff_type == User.STAFF_EMPLOYEE:
-            return Shop.objects.filter(employees__user_profile=user.user_profile)\
+        return get_staff_shops(self.request.user)\
             .select_related('user_profile')\
             .select_related('parent')\
             .prefetch_related('categories')
-        return Shop.objects.none()
 
     @action(detail=True, methods=['post'], url_path='create-employee')
     def create_employee(self, request, pk=None):
@@ -74,9 +69,8 @@ class StaffShopView(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        owner_shops = Shop.objects.filter(user_profile=request.user.user_profile)
         employees = ShopEmployee.objects.filter(
-            shop__in=owner_shops
+            shop__in=get_staff_shops(request.user)
         ).select_related('shop', 'user_profile__user')
 
         serializer = ShopEmployeeSerializer(employees, many=True)

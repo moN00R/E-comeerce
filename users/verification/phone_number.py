@@ -38,6 +38,5 @@ def send_verification_code_phone_number_message_to_user(user: User):
 
 def check_verification_code_phone_number(to_phone_number, code):
     pass
-
 def check_verification_code_phone_number_to_user(user: User, code):
     pass

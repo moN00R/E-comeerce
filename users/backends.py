@@ -10,7 +10,7 @@ class AdminEmailBackend(ModelBackend):
     def authenticate(self, request, username, password):
         try:
             user = User.objects.get(email=username)
-            if user.check_password(password) and self.user_can_authenticate(user):
+            if user.is_admin and user.check_password(password) and self.user_can_authenticate(user):
                 return user
         except User.DoesNotExist:
             pass
@@ -20,7 +20,7 @@ class AdminPhoneNumberBackend(ModelBackend):
     def authenticate(self, request, username, password):
         try:
             user = User.objects.get(phone_number=username)
-            if user.check_password(password) and self.user_can_authenticate(user):
+            if user.is_admin and user.check_password(password) and self.user_can_authenticate(user):
                 return user
         except User.DoesNotExist:
             pass

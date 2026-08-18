@@ -3,7 +3,6 @@ from django.contrib.auth.models import Permission
 from django.utils import timezone
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from common.code_generation import generate_code
-from common.rest_framework.headers import get_app_type, APP_TYPE_STAFF, APP_TYPE_CUSTOMER
 from translation.methods import get_languages_codes, get_default_language_code
 from users.models import User
 
@@ -63,24 +62,19 @@ def verify_email(user: User, save: bool = False):
 
 
 def verify_phone_number(user: User, request, save: bool = False):
-    tokens = {}
-    app_type = get_app_type(request)
+    # Everyone gets logged in as soon as their phone number is verified — for
+    # a new shop owner this is only an interim session, just enough to
+    # authenticate the document-upload step. It does NOT mean they're an
+    # accepted staff member yet: that still requires status_as_staff ==
+    # STATUS_AS_STAFF_ACCEPTED, which is checked separately wherever "fully
+    # active staff" is actually required (e.g. shop creation).
+    tokens = login(user, False)
 
-    if app_type == APP_TYPE_STAFF:
-        if user.staff_type == User.STAFF_OWNER:
-            if user.id_image and user.paperwork_image and user.status_as_staff == User.STATUS_AS_STAFF_ACCEPTED:
-                tokens = login(user, False)
-        else:
-            tokens = login(user, False)
-    
-    elif app_type == APP_TYPE_CUSTOMER:
-        tokens = login(user, False)
-    
     user.phone_number_verified = True
     user.phone_number_code_is_valid = False
     save_user(user, True)
     return {
-        **tokens, 
+        **tokens,
     }
 
 

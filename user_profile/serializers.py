@@ -62,31 +62,31 @@ class UserUpdateProfileSerializer(serializers.ModelSerializer):
         if user_data:
             user = instance.user
 
-            phone_number = user_data.get('phone_number') 
+            phone_number = user_data.get('phone_number')
             if phone_number:
                 user.phone_number_verified = False
-                user.phone_number = user_data.phone_number
+                user.phone_number = phone_number
                 send_verification_code_phone_number_message_to_user(user)
 
             email = user_data.get('email')
             if email:
                 user.email_verified = False
-                user.email = user_data.email
+                user.email = email
                 send_verification_code_email_message_to_user(user)
-            
+
             id_image = user_data.get('id_image')
             if id_image and not user.is_staff:
                 raise ValidationError("Only staffs can upload ID images.")
             elif id_image and user.is_staff and user.staff_type == User.STAFF_OWNER:
-                user.id_image = user_data.id_image
+                user.id_image = id_image
                 user.status_as_staff = User.STATUS_AS_STAFF_NEW
-            
-            paperwork_image = user_data.get('paperwork')
+
+            paperwork_image = user_data.get('paperwork_image')
             if paperwork_image and not user.is_staff:
                 raise ValidationError("Only staffs can upload paperwork images.")
             elif paperwork_image and user.is_staff and user.staff_type == User.STAFF_OWNER:
-                user.paperwork_image = user_data.paperwork_image
-                user.status_as_staff = User.STATUS_AS_STAFF_NEW    
+                user.paperwork_image = paperwork_image
+                user.status_as_staff = User.STATUS_AS_STAFF_NEW
             
             user.save()
         return super().update(instance, validated_data)

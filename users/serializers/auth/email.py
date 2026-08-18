@@ -65,19 +65,24 @@ class EmailLogInSerializer(serializers.Serializer):
             raise ValidationError(NOT_REGISTERED_USER)
         
         validate_email_login(user)
+        if not user.is_admin:
+            if user.is_staff and not validated_data.get('password'):
+                raise ValidationError(_('Password is required for staff.'))
 
-        if user.is_staff and not validated_data.get('password'):
-             raise ValidationError(_('Password is required for staff.'))
-        
-        if user.is_staff and not (user.id_image or user.paperwork_image):
-            raise ValidationError(_('Staff must upload id image and paperwork image.'))
-        
+            # Only owners go through document review/admin approval —
+            # employees are created (and vouched for) directly by their
+            # owner, so they don't need documents or a separate acceptance
+            # step. Same rule as PhoneNumberLogInSerializer.
+            if user.is_staff and user.staff_type == User.STAFF_OWNER:
+                if not (user.id_image and user.paperwork_image):
+                    raise ValidationError(_('Staff must upload id image and paperwork image.'))
+
+                if user.status_as_staff != User.STATUS_AS_STAFF_ACCEPTED:
+                    raise ValidationError(_('Staff is not accepted yet.'))
+
         if validated_data.get('password'):
             if not check_password(validated_data['password'], user.password):
                 raise ValidationError(INCORRECT_LOGIN_DATA)
-        
-        if user.is_staff and (user.status_as_staff is not User.STATUS_AS_STAFF_ACCEPTED):
-            raise ValidationError(_('Staff is not accepted yet.'))
 
         extra_data = login(user)
         ret = AuthUserSerializer(user, context=self.context).data

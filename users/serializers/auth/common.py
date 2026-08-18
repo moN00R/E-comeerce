@@ -135,39 +135,28 @@ class StaffUploadDocumentsSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = (
-            'phone_number',
             'id_image',
             'paperwork_image',
         )
 
     def validate(self, attrs):
 
-        phone_number = attrs.get('phone_number')
+        user = self.instance
         id_image = attrs.get('id_image')
         paperwork_image = attrs.get('paperwork_image')
 
-        user = User.objects.filter(phone_number=phone_number).first()
-
-        if not user:
-            raise ValidationError(_('User with this phone number does not exist.'))
-        
         if not user.is_staff:
             raise ValidationError(_('This account is not a staff account.'))
 
         if not id_image or not paperwork_image:
             raise ValidationError(_('Id image and paperwork image are required.'))
 
-        attrs['user_instance'] = user
-
         return attrs
 
     def update(self, instance, validated_data):
 
-        id_image = validated_data.get('id_image')
-        paperwork_image = validated_data.get('paperwork_image')
-
-        instance.id_image = id_image
-        instance.paperwork_image = paperwork_image
+        instance.id_image = validated_data.get('id_image')
+        instance.paperwork_image = validated_data.get('paperwork_image')
         instance.status_as_staff = User.STATUS_AS_STAFF_NEW
 
         instance.save()
@@ -181,8 +170,6 @@ class StaffUploadDocumentsSerializer(serializers.ModelSerializer):
     def to_representation(self, user):
         ret = AuthUserSerializer(user,context=self.context).data
         ret.update(staff_status(user))
-        ret.update(login(user))
-
         return ret
 
 

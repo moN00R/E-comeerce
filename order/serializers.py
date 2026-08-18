@@ -54,6 +54,60 @@ def restore_product_quantities(order):
         product.save(update_fields=['quantity'])
 
 
+def fulfill_or_refund_stripe_payment(order, tx):
+    '''
+    Stock is only reserved once a Stripe payment actually succeeds, so by the
+    time we get here the money has already been captured. If stock ran out in
+    the meantime (someone else bought the last unit while this payment was in
+    flight), we can't silently oversell or crash on a negative quantity — the
+    customer already paid, so the only correct move is to refund them
+    automatically and cancel the order instead of fulfilling it.
+
+    Returns the (possibly now-cancelled) order.
+    '''
+    with transaction.atomic():
+        items = list(order.items.select_related('product').select_for_update())
+        out_of_stock = [item for item in items if item.quantity > item.product.quantity]
+
+        if out_of_stock:
+            names = ', '.join(item.product_name for item in out_of_stock)
+
+            stripe.api_key = config('STRIPE_SECRET_KEY')
+            refund = stripe.Refund.create(payment_intent=tx.reference)
+
+            tx.status = Transaction.STATUS_FAILED
+            tx.client_secret = None
+            tx.notes = f'Automatically refunded — sold out before confirmation: {names}.'
+            tx.save(update_fields=['status', 'client_secret', 'notes'])
+
+            Transaction.objects.create(
+                order=order,
+                amount=tx.amount,
+                type=Transaction.TYPE_REFUND,
+                payment_type=PaymentMethod.TYPE_STRIPE,
+                status=Transaction.STATUS_SUCCESS,
+                reference=refund.id,
+                notes='Automatic refund — stock ran out before payment could be confirmed.',
+            )
+
+            order.status = Order.STATUS_CANCELLED
+            order.save(update_fields=['status'])
+            return order
+
+        for item in items:
+            product = item.product
+            product.quantity -= item.quantity
+            product.save(update_fields=['quantity'])
+
+        tx.status = Transaction.STATUS_SUCCESS
+        tx.client_secret = None
+        tx.save(update_fields=['status', 'client_secret'])
+
+        try_assign_driver(order)
+
+    return order
+
+
 class OrderItemGetSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
@@ -315,7 +369,29 @@ class ConfirmShamCashPaymentSerializer(serializers.Serializer):
                         status=Transaction.STATUS_PENDING,
                         notes=f'Overpayment of {excess} USD. Manual ShamCash refund needed.',
                     )
-                for item in order.items.select_related('product').select_for_update():
+
+                items = list(order.items.select_related('product').select_for_update())
+                out_of_stock = [item for item in items if item.quantity > item.product.quantity]
+
+                if out_of_stock:
+                    # ShamCash money already sits in the shop's account and
+                    # can't be refunded automatically the way Stripe can — flag
+                    # it for an admin to refund manually, same as the
+                    # overpayment case above.
+                    names = ', '.join(item.product_name for item in out_of_stock)
+                    Transaction.objects.create(
+                        order=order,
+                        amount=amount_usd,
+                        type=Transaction.TYPE_REFUND,
+                        payment_type=PaymentMethod.TYPE_SHAM_CASH,
+                        status=Transaction.STATUS_PENDING,
+                        notes=f'Sold out before confirmation: {names}. Manual ShamCash refund needed.',
+                    )
+                    order.status = Order.STATUS_CANCELLED
+                    order.save(update_fields=['status'])
+                    return order
+
+                for item in items:
                     product = item.product
                     product.quantity -= item.quantity
                     product.save(update_fields=['quantity'])
@@ -378,21 +454,7 @@ class ConfirmStripePaymentSerializer(serializers.Serializer):
     def save(self):
         order = self.context['order']
         tx = self.validated_data['_tx']
-
-        with transaction.atomic():
-            items = list(order.items.select_related('product').select_for_update())
-            for item in items:
-                product = item.product
-                product.quantity -= item.quantity
-                product.save(update_fields=['quantity'])
-
-            tx.status = Transaction.STATUS_SUCCESS
-            tx.client_secret = None
-            tx.save(update_fields=['status', 'client_secret'])
-
-            try_assign_driver(order)
-
-        return order
+        return fulfill_or_refund_stripe_payment(order, tx)
 
     def to_representation(self, instance):
         return OrderGetSerializer(instance, context=self.context).data
@@ -511,6 +573,44 @@ class DriverUpdateStatusSerializer(serializers.ModelSerializer):
             )
 
         return value
+
+    def to_representation(self, instance):
+        return OrderGetSerializer(instance, context=self.context).data
+
+
+class ConfirmCashPaymentSerializer(serializers.Serializer):
+    '''Driver confirms cash-on-delivery money was actually collected.'''
+
+    def validate(self, attrs):
+        order = self.instance
+
+        if order.payment_method.type != PaymentMethod.TYPE_CASH:
+            raise serializers.ValidationError({'order': 'This order was not paid with cash.'})
+
+        if order.status != Order.STATUS_DELIVERED:
+            raise serializers.ValidationError(
+                {'order': 'Mark the order as delivered before confirming the cash was collected.'}
+            )
+
+        payment_tx = order.transactions.filter(
+            type=Transaction.TYPE_PAYMENT,
+            payment_type=PaymentMethod.TYPE_CASH,
+        ).first()
+
+        if not payment_tx:
+            raise serializers.ValidationError({'order': 'No cash payment record found for this order.'})
+
+        if payment_tx.status == Transaction.STATUS_SUCCESS:
+            raise serializers.ValidationError({'order': 'Cash collection has already been confirmed for this order.'})
+
+        attrs['_tx'] = payment_tx
+        return attrs
+
+    def save(self):
+        tx = self.validated_data['_tx']
+        tx.status = Transaction.STATUS_SUCCESS
+        tx.save(update_fields=['status'])
+        return self.instance
 
     def to_representation(self, instance):
         return OrderGetSerializer(instance, context=self.context).data
