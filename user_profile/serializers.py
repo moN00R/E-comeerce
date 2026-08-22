@@ -144,7 +144,13 @@ class AdminProfileSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         user_payload = validated_data.pop('user')
 
-        if user_payload["action"] == "link_existing":
+        # manage_my_profile's POST branch calls serializer.save(user=user)
+        # with the caller's own already-resolved User instance, bypassing
+        # FlexibleUserField entirely — that instance lands here as-is,
+        # not as the {"action": ...} dict the field normally produces.
+        if isinstance(user_payload, User):
+            user = user_payload
+        elif user_payload["action"] == "link_existing":
             user = user_payload["user_instance"]
         else:
             user_serializer = user_payload["serializer"]

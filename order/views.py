@@ -1,8 +1,11 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from common.rest_framework.permissions import IsCustomer, IsDriver, IsAdmin
-from order.models import Order
+from common.rest_framework.permissions import IsCustomer, IsDriver, IsStaff, IsAdmin
+from shop.methods import get_staff_shops
+from payment.models import PaymentMethod
+from order.models import Order, OrderItem
+from order.filters import OrderFilter
 from order.serializers import (
     OrderGetSerializer,
     PlaceOrderSerializer,
@@ -11,6 +14,7 @@ from order.serializers import (
     CustomerCancelOrderSerializer,
     DriverUpdateStatusSerializer,
     ConfirmCashPaymentSerializer,
+    ShopOrderItemSerializer,
     AdminOrderSerializer,
 )
 
@@ -18,11 +22,15 @@ from order.serializers import (
 class CustomerOrderView(viewsets.ModelViewSet):
     http_method_names = ('get', 'post')
     permission_classes = (IsCustomer,)
+    filterset_class = OrderFilter
+    search_fields = ('order_number',)
 
     def get_queryset(self):
         return Order.objects.filter(
             user=self.request.user,
         ).select_related(
+            'user',
+            'user__user_profile',
             'address',
             'payment_method',
             'driver',
@@ -41,7 +49,7 @@ class CustomerOrderView(viewsets.ModelViewSet):
     def confirm_stripe_payment(self, request, pk=None):
         order = self.get_object()
 
-        if order.payment_method.type != 4:
+        if order.payment_method.type != PaymentMethod.TYPE_STRIPE:
             return Response(
                 {'detail': 'This order was not paid with Stripe.'},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -60,7 +68,7 @@ class CustomerOrderView(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='confirm-sham-cash-payment')
     def confirm_sham_cash_payment(self, request, pk=None):
         order = self.get_object()
-        if order.payment_method.type != 3:
+        if order.payment_method.type != PaymentMethod.TYPE_SHAM_CASH:
             return Response(
                 {'detail': 'This order was not paid with Sham Cash.'},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -95,11 +103,15 @@ class CustomerOrderView(viewsets.ModelViewSet):
 class DriverOrderView(viewsets.ModelViewSet):
     http_method_names = ('get', 'patch', 'post')
     permission_classes = (IsDriver,)
+    filterset_class = OrderFilter
+    search_fields = ('order_number',)
 
     def get_queryset(self):
         return Order.objects.filter(
             driver=self.request.user,
         ).select_related(
+            'user',
+            'user__user_profile',
             'address',
             'payment_method',
             'driver',
@@ -129,13 +141,34 @@ class DriverOrderView(viewsets.ModelViewSet):
         )
 
 
+class ShopOrderView(viewsets.ReadOnlyModelViewSet):
+    http_method_names = ('get',)
+    permission_classes = (IsStaff,)
+    serializer_class = ShopOrderItemSerializer
+    filterset_fields = ('shop', 'order__status')
+
+    def get_queryset(self):
+        return OrderItem.objects.filter(
+            shop__in=get_staff_shops(self.request.user),
+        ).exclude(
+            order__status=Order.STATUS_CANCELLED,
+        ).select_related(
+            'order',
+            'order__driver',
+            'product',
+        ).order_by('-order__created_at')
+
+
 class AdminOrderView(viewsets.ModelViewSet):
     permission_classes = (IsAdmin,)
+    filterset_class = OrderFilter
+    search_fields = ('order_number',)
 
     def get_queryset(self):
         return Order.objects.all()\
             .select_related(
                 'user',
+                'user__user_profile',
                 'driver',
                 'address',
                 'payment_method',

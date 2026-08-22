@@ -1,5 +1,5 @@
 from rest_framework.viewsets import ModelViewSet
-from common.rest_framework.permissions import ModelPermissions, IsAdmin
+from common.rest_framework.permissions import IsAdmin
 from category.models import Category
 from category.filters import CategoryFilter
 from category.serializers import (
@@ -11,8 +11,7 @@ from category.serializers import (
 
 
 class AdminCategoryViewSet(ModelViewSet):
-    permission_models = Category
-    permission_classes = (ModelPermissions, IsAdmin)
+    permission_classes = (IsAdmin,)
     queryset = Category.objects.all()
     filterset_class = CategoryFilter
     serializer_class = AdminCategorySerializer

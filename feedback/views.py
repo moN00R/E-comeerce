@@ -1,6 +1,6 @@
 from rest_framework.permissions import AllowAny
 from rest_framework.viewsets import ModelViewSet
-from common.rest_framework.permissions import IsAdmin, IsCustomer, ModelPermissions
+from common.rest_framework.permissions import IsAdmin, IsCustomer
 from feedback.models import Feedback
 from feedback.filters import FeedbackFilter
 from feedback.serializers import FeedbackGetSerializer, FeedbackWriteSerializer
@@ -29,7 +29,7 @@ class FeedbackViewSet(ModelViewSet):
 
 class AdminFeedbackViewSet(ModelViewSet):
     http_method_names = ('get', 'delete')
-    permission_classes = (IsAdmin, ModelPermissions)
+    permission_classes = (IsAdmin,)
     serializer_class = FeedbackGetSerializer
     filterset_class = FeedbackFilter
     queryset = Feedback.objects.all().select_related('user__user_profile', 'product')

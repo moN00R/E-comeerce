@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from common.rest_framework.permissions import IsStaff, IsCustomer, IsAdmin
 from shop.methods import get_staff_shops
 from product.models import Product, ProductImage, FavoriteProduct
+from product.filters import ProductFilter, ProductImageFilter
 from product.serializers import (
     GetProductSerializer,
     ProductImageSerializer,
@@ -33,6 +34,9 @@ def with_product_related(queryset):
 
 class ProductViewSet(ModelViewSet):
     permission_classes = (IsStaff, )
+    filterset_class = ProductFilter
+    search_fields = ('name', 'description')
+    ordering_fields = ('price', 'quantity', 'created_at')
 
     def get_queryset(self):
         return with_product_related(
@@ -49,6 +53,7 @@ class ProductImageViewSet(ModelViewSet):
     http_method_names = ('get', 'post', 'delete')
     permission_classes = (IsStaff, )
     serializer_class = ProductImageSerializer
+    filterset_class = ProductImageFilter
 
     def get_queryset(self):
         return ProductImage.objects.filter(
@@ -60,7 +65,9 @@ class ProductImageViewSet(ModelViewSet):
 class AdminProductViewSet(ModelViewSet):
     http_method_names = ('get', 'patch')
     permission_classes = (IsAdmin, )
-    filterset_fields = ('status', 'shop')
+    filterset_class = ProductFilter
+    search_fields = ('name', 'description')
+    ordering_fields = ('price', 'quantity', 'created_at')
     queryset = with_product_related(Product.objects.all())
 
     def get_serializer_class(self):
@@ -74,6 +81,10 @@ class CustomerProductViewSet(ModelViewSet):
     http_method_names = ('get', 'put')
     permission_classes = (IsCustomer, )
     serializer_class = GetProductSerializer
+    filterset_class = ProductFilter
+    search_fields = ('name', 'description')
+    ordering_fields = ('price', 'created_at', 'average_rating')
+
     def get_queryset(self):
         qs = with_product_related(Product.objects.filter(
             status__in=[

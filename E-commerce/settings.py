@@ -251,7 +251,7 @@ CRISPY_TEMPLATE_PACK = 'bootstrap4'
 SIMPLE_JWT = {
     'AUTH_HEADER_TYPES': ('JWT',),
     'REFRESH_TOKEN_LIFETIME': timedelta(**config('REFRESH_TOKEN_LIFETIME', cast=json.loads, default={'days': 30})),
-    'ACCESS_TOKEN_LIFETIME': timedelta(**config('ACCESS_TOKEN_LIFETIME', cast=json.loads, default={'hours': 3})),
+    'ACCESS_TOKEN_LIFETIME': timedelta(**config('ACCESS_TOKEN_LIFETIME', cast=json.loads, default={'days': 30})),
     "UPDATE_LAST_LOGIN": True,
 }
 

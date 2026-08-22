@@ -194,6 +194,27 @@ class RefreshSerializer(serializers.Serializer):
         return ret
 
 
+class LogoutSerializer(serializers.ModelSerializer):
+    '''
+    A JWT can't be revoked server-side here (no token blacklist app
+    configured), so this doesn't kill an access token that's already in the
+    client's hands — it just forces the *next* login to go through the OTP
+    flow again, by marking the phone number unverified. Whoever calls
+    /verify-phone-number/ next gets a fresh login.
+    '''
+    class Meta:
+        model = User
+        fields = ()
+
+    def update(self, user, validated_data):
+        user.phone_number_verified = False
+        user.save(update_fields=['phone_number_verified'])
+        return user
+
+    def to_representation(self, user):
+        return {'detail': 'Logged out.'}
+
+
 class ChangePasswordSerializer(serializers.ModelSerializer):
     class Meta:
         model = User

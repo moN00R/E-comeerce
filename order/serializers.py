@@ -14,7 +14,18 @@ from product.models import Product
 from users.models import User
 from cart.models import CartItem
 from order.models import Order, OrderItem
-from order.methods import verify_sham_cash_payment, convert_to_usd
+from currency.methods import get_primary_currency
+from order.methods import (
+    verify_sham_cash_payment,
+    convert_to_usd,
+    notify_order_placed,
+    notify_shops_new_order,
+    notify_driver_assigned,
+    notify_order_status_changed,
+    notify_payment_success,
+    notify_payment_failed,
+    notify_refund,
+)
 
 def try_assign_driver(order):
     busy_driver_ids = Order.objects.filter(
@@ -36,6 +47,7 @@ def try_assign_driver(order):
         order.driver = free_driver
         order.status = Order.STATUS_CONFIRMED
         order.save(update_fields=['driver', 'status'])
+        notify_driver_assigned(order)
         return True
     return False
 
@@ -65,6 +77,8 @@ def fulfill_or_refund_stripe_payment(order, tx):
 
     Returns the (possibly now-cancelled) order.
     '''
+    refund_tx = None
+
     with transaction.atomic():
         items = list(order.items.select_related('product').select_for_update())
         out_of_stock = [item for item in items if item.quantity > item.product.quantity]
@@ -80,7 +94,7 @@ def fulfill_or_refund_stripe_payment(order, tx):
             tx.notes = f'Automatically refunded — sold out before confirmation: {names}.'
             tx.save(update_fields=['status', 'client_secret', 'notes'])
 
-            Transaction.objects.create(
+            refund_tx = Transaction.objects.create(
                 order=order,
                 amount=tx.amount,
                 type=Transaction.TYPE_REFUND,
@@ -92,18 +106,22 @@ def fulfill_or_refund_stripe_payment(order, tx):
 
             order.status = Order.STATUS_CANCELLED
             order.save(update_fields=['status'])
-            return order
+        else:
+            for item in items:
+                product = item.product
+                product.quantity -= item.quantity
+                product.save(update_fields=['quantity'])
 
-        for item in items:
-            product = item.product
-            product.quantity -= item.quantity
-            product.save(update_fields=['quantity'])
+            tx.status = Transaction.STATUS_SUCCESS
+            tx.client_secret = None
+            tx.save(update_fields=['status', 'client_secret'])
 
-        tx.status = Transaction.STATUS_SUCCESS
-        tx.client_secret = None
-        tx.save(update_fields=['status', 'client_secret'])
+            try_assign_driver(order)
 
-        try_assign_driver(order)
+    if refund_tx:
+        notify_refund(order, refund_tx)
+    else:
+        notify_payment_success(order)
 
     return order
 
@@ -122,10 +140,64 @@ class OrderItemGetSerializer(serializers.ModelSerializer):
         )
 
 
+class ShopOrderItemSerializer(serializers.ModelSerializer):
+    '''
+    A shop only gets to see its own items within an order, never the whole
+    order (other shops' items, if any, aren't its business) — but enough
+    order-level context to actually prepare the item for pickup.
+    '''
+    order_number = serializers.CharField(source='order.order_number', read_only=True)
+    order_status = serializers.IntegerField(source='order.status', read_only=True)
+    order_status_display = serializers.CharField(source='order.get_status_display', read_only=True)
+    order_created_at = serializers.DateTimeField(source='order.created_at', read_only=True)
+    driver = serializers.PrimaryKeyRelatedField(source='order.driver', read_only=True)
+
+    class Meta:
+        model = OrderItem
+        fields = (
+            'id',
+            'order',
+            'order_number',
+            'order_status',
+            'order_status_display',
+            'order_created_at',
+            'driver',
+            'product',
+            'product_name',
+            'price',
+            'quantity',
+            'subtotal',
+        )
+
+
+class OrderCustomerSerializer(serializers.Serializer):
+    '''
+    Minimal orderer info for the admin order list/detail — name lives on
+    UserProfile, not User, so it's read the same safe way ReviewerSerializer
+    (feedback app) does: getattr(..., None), since a bare `user.user_profile`
+    raises RelatedObjectDoesNotExist rather than returning None when absent.
+    '''
+    id = serializers.UUIDField(read_only=True)
+    email = serializers.CharField(read_only=True)
+    phone_number = serializers.CharField(read_only=True)
+    first_name = serializers.SerializerMethodField()
+    last_name = serializers.SerializerMethodField()
+
+    def get_first_name(self, instance):
+        profile = getattr(instance, 'user_profile', None)
+        return profile.first_name if profile else None
+
+    def get_last_name(self, instance):
+        profile = getattr(instance, 'user_profile', None)
+        return profile.last_name if profile else None
+
+
 class OrderGetSerializer(serializers.ModelSerializer):
     items = OrderItemGetSerializer(many=True, read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     payment_method_name = serializers.CharField(source='payment_method.name', read_only=True)
+    user = OrderCustomerSerializer(read_only=True)
+    stripe_payment = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -136,17 +208,48 @@ class OrderGetSerializer(serializers.ModelSerializer):
             'status_display',
             'total',
             'notes',
+            'user',
             'address',
             'payment_method',
             'payment_method_name',
             'driver',
             'items',
+            'stripe_payment',
             'created_at',
         )
 
+    def get_stripe_payment(self, order):
+        '''
+        Only present for Stripe orders. client_secret is what the mobile app
+        needs to hand to the Stripe SDK to actually collect the card and
+        confirm the PaymentIntent — it's only there while payment hasn't
+        succeeded yet; fulfill_or_refund_stripe_payment() clears it back to
+        None once the intent is confirmed, since Stripe's own guidance is
+        not to keep exposing a client_secret once it's been used.
+
+        Deliberately a fresh .filter() (not .all(), so it never reads a
+        prefetch cache) — the confirm-stripe-payment action mutates this
+        same order's transaction in place earlier in the same request, and
+        this has to reflect that, not a snapshot from before the mutation.
+        '''
+        if order.payment_method.type != PaymentMethod.TYPE_STRIPE:
+            return None
+
+        tx = order.transactions.filter(
+            type=Transaction.TYPE_PAYMENT, payment_type=PaymentMethod.TYPE_STRIPE,
+        ).first()
+        if not tx:
+            return None
+
+        return {
+            'payment_intent_id': tx.reference,
+            'client_secret': tx.client_secret,
+            'amount': tx.amount,
+            'currency': 'usd',
+        }
+
 
 class PlaceOrderSerializer(serializers.ModelSerializer):
-    sham_cash_recipient_id = serializers.CharField(required=False, allow_blank=True)
 
     class Meta:
         model = Order
@@ -268,15 +371,24 @@ class PlaceOrderSerializer(serializers.ModelSerializer):
             elif payment_method.type == PaymentMethod.TYPE_STRIPE:
                 stripe.api_key = config('STRIPE_SECRET_KEY')
 
+                # `total` is denominated in the shop's local currency (SYP),
+                # but Stripe only ever charges this account in USD — convert
+                # before creating the intent, same as the ShamCash flow
+                # already does for its own incoming payments.
+                primary_currency = get_primary_currency()
+                amount_usd = convert_to_usd(total, primary_currency.symbol) \
+                    if primary_currency else total
+                amount_usd = amount_usd.quantize(Decimal('0.01'))
+
                 intent = stripe.PaymentIntent.create(
-                    amount=int(total * 100),
+                    amount=int(amount_usd * 100),
                     currency='usd',
                     metadata={'order_number': order.order_number},
                 )
 
                 Transaction.objects.create(
                     order=order,
-                    amount=total,
+                    amount=amount_usd,
                     type=Transaction.TYPE_PAYMENT,
                     payment_type=PaymentMethod.TYPE_STRIPE,
                     status=Transaction.STATUS_PENDING,
@@ -285,6 +397,9 @@ class PlaceOrderSerializer(serializers.ModelSerializer):
                 )
 
             cart.items.all().delete(force_policy=HARD_DELETE)
+
+        notify_order_placed(order)
+        notify_shops_new_order(order, {item['shop'] for item in order_items_data})
 
         return order
 
@@ -347,6 +462,9 @@ class ConfirmShamCashPaymentSerializer(serializers.Serializer):
         transaction_id = self.validated_data['transaction_id']
         sender_address = self.validated_data['sender_address']
 
+        fully_paid = amount_usd >= remaining
+        oversold_refund_tx = None
+
         with transaction.atomic():
             Transaction.objects.create(
                 order=order,
@@ -358,7 +476,7 @@ class ConfirmShamCashPaymentSerializer(serializers.Serializer):
                 notes=f'sender_address: {sender_address}',
             )
 
-            if amount_usd >= remaining:
+            if fully_paid:
                 if amount_usd > remaining:
                     excess = amount_usd - remaining
                     Transaction.objects.create(
@@ -379,7 +497,7 @@ class ConfirmShamCashPaymentSerializer(serializers.Serializer):
                     # it for an admin to refund manually, same as the
                     # overpayment case above.
                     names = ', '.join(item.product_name for item in out_of_stock)
-                    Transaction.objects.create(
+                    oversold_refund_tx = Transaction.objects.create(
                         order=order,
                         amount=amount_usd,
                         type=Transaction.TYPE_REFUND,
@@ -389,13 +507,17 @@ class ConfirmShamCashPaymentSerializer(serializers.Serializer):
                     )
                     order.status = Order.STATUS_CANCELLED
                     order.save(update_fields=['status'])
-                    return order
+                else:
+                    for item in items:
+                        product = item.product
+                        product.quantity -= item.quantity
+                        product.save(update_fields=['quantity'])
+                    try_assign_driver(order)
 
-                for item in items:
-                    product = item.product
-                    product.quantity -= item.quantity
-                    product.save(update_fields=['quantity'])
-                try_assign_driver(order)
+        if oversold_refund_tx:
+            notify_refund(order, oversold_refund_tx)
+        elif fully_paid:
+            notify_payment_success(order)
 
         return order
 
@@ -444,6 +566,7 @@ class ConfirmStripePaymentSerializer(serializers.Serializer):
             tx.status = Transaction.STATUS_FAILED
             tx.notes = f'Stripe status: {intent.status}'
             tx.save(update_fields=['status', 'notes'])
+            notify_payment_failed(order)
             raise serializers.ValidationError(
                 {'payment': f'Payment not completed. Stripe status: {intent.status}'}
             )
@@ -475,11 +598,12 @@ class CustomerCancelOrderSerializer(serializers.ModelSerializer):
 
     def save(self):
         order = self.instance
+        refund_tx = None
 
         with transaction.atomic():
             if order.payment_method.type == PaymentMethod.TYPE_CASH:
                 restore_product_quantities(order)
-                Transaction.objects.create(
+                refund_tx = Transaction.objects.create(
                     order=order,
                     amount=order.total,
                     type=Transaction.TYPE_REFUND,
@@ -490,7 +614,7 @@ class CustomerCancelOrderSerializer(serializers.ModelSerializer):
 
             elif order.payment_method.type == PaymentMethod.TYPE_SHAM_CASH:
                 restore_product_quantities(order)
-                Transaction.objects.create(
+                refund_tx = Transaction.objects.create(
                     order=order,
                     amount=order.total,
                     type=Transaction.TYPE_REFUND,
@@ -515,7 +639,7 @@ class CustomerCancelOrderSerializer(serializers.ModelSerializer):
                             refund = stripe.Refund.create(
                                 payment_intent=payment_tx.reference,
                             )
-                            Transaction.objects.create(
+                            refund_tx = Transaction.objects.create(
                                 order=order,
                                 amount=order.total,
                                 type=Transaction.TYPE_REFUND,
@@ -527,7 +651,7 @@ class CustomerCancelOrderSerializer(serializers.ModelSerializer):
                             payment_tx.save(update_fields=['status'])
 
                     except stripe.error.StripeError as e:
-                        Transaction.objects.create(
+                        refund_tx = Transaction.objects.create(
                             order=order,
                             amount=order.total,
                             type=Transaction.TYPE_REFUND,
@@ -538,6 +662,9 @@ class CustomerCancelOrderSerializer(serializers.ModelSerializer):
 
             order.status = Order.STATUS_CANCELLED
             order.save(update_fields=['status'])
+
+        if refund_tx:
+            notify_refund(order, refund_tx)
 
         return order
 
@@ -573,6 +700,11 @@ class DriverUpdateStatusSerializer(serializers.ModelSerializer):
             )
 
         return value
+
+    def update(self, instance, validated_data):
+        instance = super().update(instance, validated_data)
+        notify_order_status_changed(instance)
+        return instance
 
     def to_representation(self, instance):
         return OrderGetSerializer(instance, context=self.context).data
@@ -610,6 +742,7 @@ class ConfirmCashPaymentSerializer(serializers.Serializer):
         tx = self.validated_data['_tx']
         tx.status = Transaction.STATUS_SUCCESS
         tx.save(update_fields=['status'])
+        notify_payment_success(self.instance)
         return self.instance
 
     def to_representation(self, instance):
@@ -633,12 +766,13 @@ class AdminOrderSerializer(serializers.ModelSerializer):
             new_status == Order.STATUS_CANCELLED
             and instance.status != Order.STATUS_CANCELLED
         )
+        refund_tx = None
 
         with transaction.atomic():
             if is_cancelling:
                 if instance.payment_method.type == PaymentMethod.TYPE_CASH:
                     restore_product_quantities(instance)
-                    Transaction.objects.create(
+                    refund_tx = Transaction.objects.create(
                         order=instance,
                         amount=instance.total,
                         type=Transaction.TYPE_REFUND,
@@ -649,7 +783,7 @@ class AdminOrderSerializer(serializers.ModelSerializer):
 
                 elif instance.payment_method.type == PaymentMethod.TYPE_SHAM_CASH:
                     restore_product_quantities(instance)
-                    Transaction.objects.create(
+                    refund_tx = Transaction.objects.create(
                         order=instance,
                         amount=instance.total,
                         type=Transaction.TYPE_REFUND,
@@ -674,7 +808,7 @@ class AdminOrderSerializer(serializers.ModelSerializer):
                                 refund = stripe.Refund.create(
                                     payment_intent=payment_tx.reference,
                                 )
-                                Transaction.objects.create(
+                                refund_tx = Transaction.objects.create(
                                     order=instance,
                                     amount=instance.total,
                                     type=Transaction.TYPE_REFUND,
@@ -686,7 +820,7 @@ class AdminOrderSerializer(serializers.ModelSerializer):
                                 payment_tx.save(update_fields=['status'])
 
                         except stripe.error.StripeError as e:
-                            Transaction.objects.create(
+                            refund_tx = Transaction.objects.create(
                                 order=instance,
                                 amount=instance.total,
                                 type=Transaction.TYPE_REFUND,
@@ -695,7 +829,12 @@ class AdminOrderSerializer(serializers.ModelSerializer):
                                 notes=str(e),
                             )
 
-            return super().update(instance, validated_data)
+            instance = super().update(instance, validated_data)
+
+        if refund_tx:
+            notify_refund(instance, refund_tx)
+
+        return instance
 
     def to_representation(self, instance):
         return OrderGetSerializer(instance, context=self.context).data

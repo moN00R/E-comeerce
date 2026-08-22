@@ -136,8 +136,13 @@ venv.bak/
 *.sublime-workspace 
 *.sublime-project 
 
-# sftp configuration file 
-sftp-config.json 
+# sftp configuration file
+sftp-config.json
+
+# Firebase Admin SDK service-account key (secret — never commit this)
+firebase.json
+*firebase-adminsdk*.json
+google-services.json
 
 # Package control specific files Package 
 Control.last-run 

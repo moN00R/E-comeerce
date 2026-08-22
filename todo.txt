@@ -10,8 +10,6 @@ celery configurations
 
 handle Bank payment method in PlaceOrderSerializer (no transaction/stock/driver logic yet, low priority for now)
 
-shop-side order view so shop owners/employees can see and manage orders for their own products
-
 AI document verification (verify_documents_by_ai) — implement later
 
 
@@ -20,3 +18,13 @@ DONE
 banner app: link banners to products (product FK added, mutual-exclusion validation with category re-enabled, serializers/admin updated, migration generated)
 
 turn feedback app into a product review and comment system — repurposed as: half-point rating (1-5) and/or written review, one per user per product, requires a delivered order for that product, average_rating/review_count now shown on product listings
+
+shop-side order view so shop owners/employees can see orders for their own products — new read-only ShopOrderView at /shop-orders/ (GET only, IsStaff), shows OrderItems scoped to the caller's own shop(s) via shop.methods.get_staff_shops(), with order_number/order_status/driver context attached to each item. No "mark ready for pickup" step — a product is assumed always ready to pick, so this is visibility only, no shop-side status transitions
+
+abandoned-cart reminders — Cart now tracks last_activity_at/reminder_count/last_reminder_sent_at (resets whenever an item is added). New hourly scheduler job (cart/methods.py::send_cart_abandonment_reminders) finds carts 24h+ since last activity/last reminder with reminder_count < 15, sends an email (templates/cart_reminder_email.html) + push notification, then stops after the 15th. (This may or may not be what the pending "reminder app" line above was referring to — left that line as-is since it could mean something broader.)
+
+push notifications wired up across the app (FCM only, no email except the cart reminder above) — order placed (customer + every shop in the order), driver assigned a delivery, order status change at pickup/on-the-way/delivered (customer), payment success/failure (customer), every refund path settled/pending/failed (customer), product approved/rejected by admin (shop owner), product back in stock / price drop (customers who favorited it), new review on a product (shop owner, in addition to the existing admin notification), new employee added to a shop (the employee), staff account accepted/rejected by admin (the applicant). New order/methods.py, product/methods.py notification helpers; shop/methods.py gained get_shop_staff_users(). Also fixed a bug found along the way: StaffProductSerializer.validate() crashed with KeyError on any partial PATCH that didn't include category/shop/quantity (e.g. a plain restock-quantity edit) — now falls back to the existing instance's values.
+
+logout endpoint — POST/PATCH /logout/ (IsAuthenticated, any user type), marks phone_number_verified=False so the next login attempt on any app-type auto-triggers the OTP resend path instead of returning tokens. Doesn't (can't) revoke an already-issued JWT — no token_blacklist app is configured, so this is a "force re-verify next time" logout, not an immediate session kill. Note: this only closes the phone-login path — email-login (EmailLogInSerializer) checks email_verified separately and isn't affected by this, so if email login is ever actually used as a real second channel, it'd bypass the forced re-OTP.
+
+filters/search added across every real list endpoint (banner, order, payment, product, shop, transaction, user_profile, users groups) using the existing FilterLookupExpr/django-filter convention already used by category/nation/notification/attribute. Product listing also got ordering_fields (price/created_at/average_rating). See bugs-report.txt for the CRITICAL fix found while doing this pass: UserViewSet (/users/) was reachable by any staff account, not just admins.

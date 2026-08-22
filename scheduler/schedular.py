@@ -103,5 +103,10 @@ def start():
     def cancel_expired_orders():
         cancel_expired_pending_orders()
 
+    @register_job(scheduler, "interval", hours=1)
+    def cart_abandonment_reminders():
+        from cart.methods import send_cart_abandonment_reminders
+        send_cart_abandonment_reminders()
+
     register_events(scheduler)
     scheduler.start()

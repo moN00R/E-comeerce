@@ -6,6 +6,7 @@ from rest_framework.generics import CreateAPIView, RetrieveUpdateAPIView
 from rest_framework.permissions import IsAuthenticated
 from common.rest_framework.permissions import IsAdmin
 from user_profile.models import UserProfile
+from user_profile.filters import UserProfileFilter
 from user_profile.serializers import(
     UserCreateGetProfileSerializer, 
     UserUpdateProfileSerializer,
@@ -37,6 +38,8 @@ class AdminProfileView(ModelViewSet):
     http_method_names = ['get', 'put', 'patch', 'post']
     permission_classes = (IsAdmin, )
     serializer_class = AdminProfileSerializer
+    filterset_class = UserProfileFilter
+    search_fields = ('first_name', 'last_name', 'user__email', 'user__phone_number')
     queryset = UserProfile.objects.all().select_related('user').prefetch_related('addresses')
 
     @action(detail=False, methods=['get', 'post', 'patch'], url_path='me')
@@ -54,8 +57,16 @@ class AdminProfileView(ModelViewSet):
         if request.method == 'POST':
             if instance:
                 return Response({"detail": "Profile already exists for this admin user. Use PATCH to update it."},status=status.HTTP_400_BAD_REQUEST)
-            
-            serializer = self.get_serializer(data=request.data)
+
+            # The `user` field only exists so an admin can link/create a
+            # profile for someone else; here the user is always the caller,
+            # so satisfy the field with their own id rather than asking the
+            # client to send one. save(user=user) still wins either way
+            # (see AdminProfileSerializer.create), this just gets the
+            # request past field-level validation first.
+            data = request.data.copy()
+            data['user'] = str(user.id)
+            serializer = self.get_serializer(data=data)
             serializer.is_valid(raise_exception=True)
             serializer.save(user=user)
             return Response(serializer.data, status=status.HTTP_201_CREATED)

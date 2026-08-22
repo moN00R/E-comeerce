@@ -8,6 +8,7 @@ from currency.serializers import CurrencySerializer
 from shop.serializers import CustomerShopSerializer 
 from product.models import Product, ProductValue, ProductImage
 from product.validators import full_validate_attributes_values
+from product.methods import notify_product_status_changed, notify_back_in_stock, notify_price_drop
 
 
 class GetProductValueSerializer(serializers.ModelSerializer):
@@ -181,19 +182,27 @@ class StaffProductSerializer(serializers.ModelSerializer):
         user = self.context['request'].user
         validated_data = super().validate(attrs)
         validated_data.setdefault('attributes_values', [])
+
+        # On a partial update (e.g. a shop owner just restocking quantity or
+        # tweaking price) these fields won't be in attrs at all — fall back
+        # to the existing instance's values instead of KeyError-ing.
+        category = validated_data.get('category', self.instance.category if self.instance else None)
+        shop = validated_data.get('shop', self.instance.shop if self.instance else None)
+        quantity = validated_data.get('quantity', self.instance.quantity if self.instance else None)
+
         full_validate_attributes_values(
-            category=validated_data['category'],
+            category=category,
             attributes_values=validated_data['attributes_values'],
         )
 
         if user.is_staff:
-            if user.user_profile != validated_data['shop'].user_profile:
+            if user.user_profile != shop.user_profile:
                 raise serializers.ValidationError('Cant create Product for Shop that you dont owned')
 
-        if validated_data['shop'].child_shops.exists() or validated_data['shop'].is_base:
+        if shop.child_shops.exists() or shop.is_base:
             raise serializers.ValidationError('Cant create product for Base Branch (parent Shop)')
 
-        if not validated_data['quantity']:
+        if not quantity:
             raise serializers.ValidationError('Quantity is required')
 
         return validated_data
@@ -219,12 +228,21 @@ class StaffProductSerializer(serializers.ModelSerializer):
         return product
     
     def update(self, product, validated_data):
+        was_out_of_stock = product.quantity == 0
+        old_price = product.price
+
         attributes_values = validated_data.pop('attributes_values')
         if product.status in [Product.STATUS_PENDING, Product.STATUS_ACCEPTED, Product.STATUS_REJECTED]:
             product.status = Product.STATUS_DRAFT
         if validated_data.get('status') == Product.STATUS_PENDING:
             validated_data['submitted_at'] = timezone.now()
         product = super().update(product, validated_data)
+
+        if was_out_of_stock and product.quantity > 0:
+            notify_back_in_stock(product)
+        elif product.price < old_price:
+            notify_price_drop(product)
+
         ProductValue.objects.filter(product=product, attribute__in=[attribute_value['attribute'] for attribute_value in attributes_values]).delete()
         values_objs = [
             ProductValue(
@@ -273,7 +291,9 @@ class AdminProductSerializer(serializers.ModelSerializer):
             validated_data['rejection_message'] = None
         elif status == Product.STATUS_REJECTED:
             instance.rejected_at = timezone.now()
-        return super().update(instance, validated_data)
+        instance = super().update(instance, validated_data)
+        notify_product_status_changed(instance)
+        return instance
 
     def to_representation(self, instance):
         return GetProductSerializer(instance, context=self.context).data

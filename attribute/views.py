@@ -1,5 +1,5 @@
 from rest_framework.viewsets import ModelViewSet
-from common.rest_framework.permissions import IsAdmin, ModelPermissions
+from common.rest_framework.permissions import IsAdmin
 from attribute.models import Attribute
 from attribute.filters import AttributeFilter
 from attribute.serializers import (
@@ -11,8 +11,7 @@ from attribute.serializers import (
 
 
 class AdminAttributeViewSet(ModelViewSet):
-    permission_classes = (IsAdmin, ModelPermissions)
-    permission_models = Attribute
+    permission_classes = (IsAdmin,)
     queryset = Attribute.objects.all().select_related('category').prefetch_related('choices')
     filterset_class = AttributeFilter
     serializer_class_method_map = {

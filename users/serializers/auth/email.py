@@ -16,8 +16,10 @@ class ChangeEmailSerializer(serializers.ModelSerializer):
         model = User
         fields = ('email', )
 
+    def validate_email(self, value):
+        return User.objects.normalize_email(value)
+
     def update(self, user, validated_data):
-        validated_data['email'] = User.objects.normalize_email(validated_data['email'])
         validated_data['email_verified'] = False
         ret = super().update(user, validated_data)
         send_verification_code_email_message_to_user(user)

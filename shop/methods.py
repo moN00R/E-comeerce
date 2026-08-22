@@ -14,3 +14,13 @@ def get_staff_shops(user):
     if user.staff_type == User.STAFF_EMPLOYEE:
         return Shop.objects.filter(employees__user_profile=user_profile)
     return Shop.objects.none()
+
+
+def get_shop_staff_users(shop):
+    '''Every user who works at a shop: its owner plus all of its employees.'''
+    users = [shop.user_profile.user]
+    users += [
+        employee.user_profile.user
+        for employee in shop.employees.select_related('user_profile__user').all()
+    ]
+    return users

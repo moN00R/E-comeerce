@@ -1,5 +1,5 @@
 from rest_framework.viewsets import ModelViewSet
-from common.rest_framework.permissions import ModelPermissions, IsAdmin
+from common.rest_framework.permissions import IsAdmin
 from nation.models import Country, City
 from nation.filters import CountryFilter, CityFilter
 from nation.serializers import (
@@ -12,8 +12,7 @@ from nation.serializers import (
 
 
 class AdminCountryViewSet(ModelViewSet):
-    permission_models = Country
-    permission_classes = (ModelPermissions, IsAdmin)
+    permission_classes = (IsAdmin,)
     queryset = Country.objects.all()
     filterset_class = CountryFilter
     serializer_class = AdminCountrySerializer
@@ -27,8 +26,7 @@ class CountryViewSet(ModelViewSet):
 
 
 class AdminCityViewSet(ModelViewSet):
-    permission_models = City
-    permission_classes = (ModelPermissions, IsAdmin)
+    permission_classes = (IsAdmin,)
     queryset = City.objects.select_related('country')
     filterset_class = CityFilter
 

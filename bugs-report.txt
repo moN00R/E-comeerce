@@ -1,7 +1,73 @@
 BUGS & LOGIC REPORT
 Generated: 2026-08-15
-Last updated: 2026-08-16
+Last updated: 2026-08-19
 Scope: users, user_profile, shop, product, category, attribute, cart, order, payment, transaction, address, banner
+
+
+=====================================================================
+2026-08-19 — FILTERS PASS + CRITICAL SECURITY FIX
+=====================================================================
+
+24. [FIXED — CRITICAL] users/views/user.py — UserViewSet (/users/), the
+    full user-management endpoint using UpdateFullUserSerializer (password,
+    is_active, is_staff, email, phone_number, staff_type, status_as_staff,
+    user_permissions, groups — basically everything about an account), had
+    permission_classes = (IsSuperuser | IsAdminOrStaff,) — and IsAdminOrStaff
+    passes for ANY authenticated user with is_staff=True (i.e. literally any
+    shop owner or employee), not just admins. There was no get_queryset
+    scoping either (queryset = User.objects.all(), completely unfiltered).
+    In practice this meant any shop staff account could:
+      - View any other user's full record (id documents, permissions, etc.)
+      - Set any other user's password directly (validated_data['password']
+        is applied unconditionally if provided) — full account takeover,
+        including of other shops' owners
+      - Change any user's email/phone_number (account hijack)
+      - Deactivate any account (is_active=False)
+    IsAdminOrStaff was not used anywhere else in the codebase (confirmed via
+    grep after the fix) — its sibling views right next to this one
+    (GroupViewSet, PermissionViewSet) both correctly use
+    IsAdmin & ModelPermissions. Near-certain this was a copy/paste mistake.
+    Fixed: permission_classes now (IsSuperuser | (IsAdmin & ModelPermissions)),
+    matching its siblings exactly.
+
+25. Added filterset_class + search_fields (using the existing
+    FilterLookupExpr/django-filter convention already used by
+    category/nation/notification/attribute) to every real list endpoint that
+    didn't have one: banner, order (+ fixed two magic-number payment-type
+    checks to use PaymentMethod.TYPE_* constants while in there), payment,
+    product (+ ordering_fields for price/created_at/average_rating — the
+    biggest gap, this is the actual product catalog), shop (+ manually
+    applies a ShopEmployeeFilter inside the my-employees action, since that
+    action returns a different model than the view's own filterset),
+    transaction, user_profile (admin profile listing), and users
+    (GroupViewSet had no filter/search at all; UserFilter gained
+    is_staff/is_customer/is_driver/staff_type/status_as_staff, which were
+    oddly missing before). Address/cart/content_type deliberately skipped —
+    personal small lists or a plain Python list (content_type) that isn't a
+    real QuerySet django-filter could safely touch.
+
+26. LOGIC TO CONFIRM: users/urls.py has
+    `# path('change-phone-number/', ChangePhoneNumberView.as_view(), ...)`
+    commented out. ChangePhoneNumberView/ChangePhoneNumberSerializer are
+    fully implemented (and I just verified they work, including a
+    now-checked scenario), but there's currently no way to actually reach
+    them — a user can never change their phone number via the API. Was this
+    disabled deliberately (phone number is the login identifier, maybe you
+    didn't want it changeable to prevent account-swapping abuse), or just
+    forgotten? Easy to re-enable (uncomment one line) if you want it back.
+
+27. Minor, not fixed (pure dev/test tooling, superuser-only, zero production
+    impact): test_app/views.py TestVerifyPhoneNumber calls
+    check_verification_code_phone_number(...), which isn't imported in that
+    file (would NameError if ever hit); and it calls
+    send_verification_code_phone_number_message_from_whatsapp(to_phone_number)
+    with one argument where the real function
+    (users/verification/phone_number.py) requires two. Also
+    check_verification_code_phone_number / check_verification_code_phone_number_to_user
+    in that same file are still no-op stubs (`pass`) — the only real
+    per-code phone verification logic lives in users/validators.py
+    validate_user_code, which is what production login/verify flows
+    actually use.
 
 
 =====================================================================

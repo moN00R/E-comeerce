@@ -36,7 +36,8 @@ class SmallUserSerializer(serializers.ModelSerializer):
             'is_admin',
             'is_staff',
             'is_customer',
-            
+
+            'staff_type',
             'status_as_staff',
             'rejection_message',
             'stats_as_staff_checked_by',

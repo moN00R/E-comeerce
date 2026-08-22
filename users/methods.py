@@ -82,5 +82,34 @@ def get_user_language_code(user: User):
     return user.language_code if user.language_code in get_languages_codes() else get_default_language_code()
 
 
+def notify_staff_status_changed(user: User):
+    from notification.methods import default_translated_push_notifications
+
+    if user.status_as_staff == User.STATUS_AS_STAFF_ACCEPTED:
+        title_en, title_ar = 'Account approved', 'تمت الموافقة على حسابك'
+        body_en = 'Your staff account has been approved. You can now log in and get started.'
+        body_ar = 'تمت الموافقة على حسابك. يمكنك الآن تسجيل الدخول والبدء.'
+    elif user.status_as_staff == User.STATUS_AS_STAFF_REJECTED:
+        title_en, title_ar = 'Account rejected', 'تم رفض حسابك'
+        body_en = 'Your staff account application was rejected.'
+        body_ar = 'تم رفض طلب حسابك.'
+        if user.rejection_message:
+            body_en += f' Reason: {user.rejection_message}'
+            body_ar += f' السبب: {user.rejection_message}'
+    else:
+        return
+
+    default_translated_push_notifications(
+        users=[user],
+        save=True,
+        data={
+            'title_en': title_en,
+            'title_ar': title_ar,
+            'body_en': body_en,
+            'body_ar': body_ar,
+        },
+    )
+
+
 def get_permission_full_name(permission: Permission):
         return f'{permission.content_type.app_label}.{permission.codename}'

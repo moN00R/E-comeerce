@@ -7,6 +7,7 @@ from users.views.auth.common import (
     SignUpView,
     StaffUploadDocumentsView,
     RefreshView,
+    LogoutView,
     ChangePasswordView,
     ReSetPasswordView,
 )
@@ -33,6 +34,7 @@ router.register('users', UserViewSet, 'users')
 urlpatterns = router.urls + [
     path('signup/', SignUpView.as_view(), name='signup'),
     path('refresh/', RefreshView.as_view(), name='refresh'),
+    path('logout/', LogoutView.as_view(), name='logout'),
     path('change-password/', ChangePasswordView.as_view(), name='change-password'),
     path('reset-password/', ReSetPasswordView.as_view(), name='reset-password'),
     

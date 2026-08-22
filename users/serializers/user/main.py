@@ -79,21 +79,20 @@ class UpdateFullUserSerializer(serializers.ModelSerializer):
             'groups',
         )
     
+    def validate_email(self, value):
+        return User.objects.normalize_email(value)
+
     def validate(self, attrs):
         validated_data = super().validate(attrs)
         user = self.context['request'].user
 
         password = validated_data.get('password')
-        email = validated_data.get('email',)
         id_image = validated_data.get('id_image')
         paperwork_image = validated_data.get('paperwork_image')
 
         if password:
             validated_data['password'] = make_password(password)
-        
-        if email:
-            validated_data['email'] = User.objects.normalize_email(email)
-        
+
         if user.is_admin:
             if validated_data.get('is_staff') == True:
                 if validated_data.get('staff_type') == User.STAFF_OWNER:
@@ -109,8 +108,22 @@ class UpdateFullUserSerializer(serializers.ModelSerializer):
         if user.is_staff and user.staff_type == User.STAFF_OWNER:
             validated_data['is_staff'] = True
             validated_data['staff_type'] = User.STAFF_EMPLOYEE
-            validated_data['status_as_staff'] = User.STATUS_AS_STAFF_ACCEPTED 
+            validated_data['status_as_staff'] = User.STATUS_AS_STAFF_ACCEPTED
         return validated_data
-    
+
+    def update(self, instance, validated_data):
+        from users.methods import notify_staff_status_changed
+
+        old_status_as_staff = instance.status_as_staff
+        instance = super().update(instance, validated_data)
+
+        if instance.status_as_staff != old_status_as_staff and instance.status_as_staff in (
+            User.STATUS_AS_STAFF_ACCEPTED,
+            User.STATUS_AS_STAFF_REJECTED,
+        ):
+            notify_staff_status_changed(instance)
+
+        return instance
+
     def to_representation(self, instance):
         return GetFullUserSerializer(instance, context=self.context).data

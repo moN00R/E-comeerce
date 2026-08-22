@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 from safedelete.models import HARD_DELETE
 from cart.models import Cart, CartItem
@@ -116,6 +117,12 @@ class CartItemSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({'quantity': (f'Cannot add {quantity} more units. 'f'You already have {cart_item.quantity} in your cart 'f'and only {product.quantity} units are available.')})
             cart_item.quantity = new_quantity
             cart_item.save()
+
+        # Fresh activity — restart the abandoned-cart reminder clock.
+        cart.last_activity_at = timezone.now()
+        cart.reminder_count = 0
+        cart.last_reminder_sent_at = None
+        cart.save(update_fields=['last_activity_at', 'reminder_count', 'last_reminder_sent_at'])
 
         return cart_item
 

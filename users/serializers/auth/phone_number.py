@@ -86,6 +86,12 @@ class PhoneNumberLogInSerializer(serializers.Serializer):
                 raise ValidationError(_('Password is required for staff login.'))
 
             if user.staff_type == User.STAFF_OWNER:
+                if not user.phone_number_verified:
+                    send_verification_code_phone_number_message_to_user(user)
+                    raise ValidationError(
+                        _('Phone number is not verified.')
+                    )
+
                 if not user.id_image or not user.paperwork_image:
                     raise ValidationError(
                         _('Staff documents are incomplete.')

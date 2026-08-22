@@ -6,6 +6,7 @@ from users.serializers.auth.common import (
     SignUpSerializer,
     StaffUploadDocumentsSerializer,
     RefreshSerializer,
+    LogoutSerializer,
     ChangePasswordSerializer,
     ReSetPasswordSerializer,
 )
@@ -24,6 +25,14 @@ class StaffUploadDocumentsView(UpdateAPIView):
 
 class RefreshView(BaseAuthView):
     serializer_class = RefreshSerializer
+
+
+class LogoutView(UpdateAPIView):
+    permission_classes = (IsAuthenticated,)
+    serializer_class = LogoutSerializer
+
+    def get_object(self):
+        return self.request.user
 
 
 class ChangePasswordView(UpdateAPIView):
