@@ -140,8 +140,7 @@ All API routes are namespaced under `/api/<version>/...` (version is optional in
 | Expired pending orders | 1 hour | Cancels ShamCash/Stripe orders left pending >24h (or fulfills them if Stripe shows the payment actually succeeded) |
 | Cart abandonment reminders | 1 hour | Emails/notifies customers with inactive carts |
 
-The churn scan (see below) is **not** on this schedule yet — it currently only runs when triggered
-manually via the API. Let me know if you'd like it added as a recurring job.
+TThe churn scan is not on this schedule; it runs only when triggered manually via the API. Moving it to a recurring job is the obvious next step, but scan cost grows with the customer table, so it needs a batching strategy first.
 
 ## Currency handling
 
