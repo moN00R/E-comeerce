@@ -184,15 +184,10 @@ Django admin is available at `/admin/`. Most models are registered with search, 
 applicable) inline translation editing. `SystemInfo` and `ShamCashAccount` are singleton models — only
 one record of each may exist at a time.
 
-## License
-
-_TBD_
-
 ## Contact / support
 
-_TBD_
+[LinkedIn](https://www.linkedin.com/in/noor-alhasan-17baaa245/) · [GitHub](https://github.com/moN00R/)
 
 ## Links
 
-* Repository: _TBD_
-* Live / staging: _TBD_
+* Repository: <https://github.com/moN00R/E-commerce>
