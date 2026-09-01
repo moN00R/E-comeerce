@@ -48,6 +48,7 @@ structure_app_patterns = [
     path('cart/', include('cart.urls')),
     path('order/', include('order.urls')),
     path('transaction/', include('transaction.urls')),
+    path('churn/', include('churn.urls')),
 ]
 
 custom_app_patterns = [

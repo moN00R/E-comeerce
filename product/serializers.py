@@ -5,9 +5,14 @@ from translation.methods import translate, translation_field_required_kwargs
 from attribute.serializers import AttributeSerializer
 from category.serializers import CategorySerializer
 from currency.serializers import CurrencySerializer
-from shop.serializers import CustomerShopSerializer 
+from shop.serializers import CustomerShopSerializer
+from shop.methods import get_staff_shops
 from product.models import Product, ProductValue, ProductImage
-from product.validators import full_validate_attributes_values
+from product.validators import (
+    full_validate_attributes_values,
+    validate_required_attributes_provided,
+    validate_required_attribute_for_product,
+)
 from product.methods import notify_product_status_changed, notify_back_in_stock, notify_price_drop
 
 
@@ -195,12 +200,30 @@ class StaffProductSerializer(serializers.ModelSerializer):
             attributes_values=validated_data['attributes_values'],
         )
 
-        if user.is_staff:
-            if user.user_profile != shop.user_profile:
-                raise serializers.ValidationError('Cant create Product for Shop that you dont owned')
+        status = validated_data.get(
+            'status',
+            self.instance.status if self.instance else Product.STATUS_DRAFT,
+        )
+        if status == Product.STATUS_PENDING:
+            if 'attributes_values' in self.initial_data:
+                validate_required_attributes_provided(
+                    category=category,
+                    attributes_values=validated_data['attributes_values'],
+                )
+            elif self.instance:
+                validate_required_attribute_for_product(self.instance)
+            else:
+                validate_required_attributes_provided(
+                    category=category,
+                    attributes_values=[],
+                )
 
-        if shop.child_shops.exists() or shop.is_base:
-            raise serializers.ValidationError('Cant create product for Base Branch (parent Shop)')
+        if user.is_staff:
+            if shop not in get_staff_shops(user):
+                raise serializers.ValidationError('Cant create Product for a Shop you dont have access to')
+
+        if shop.is_base and shop.allows_branches:
+            raise serializers.ValidationError('Cant create product for a base shop that has branches. Create products on a branch instead.')
 
         if not quantity:
             raise serializers.ValidationError('Quantity is required')

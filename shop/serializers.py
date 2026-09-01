@@ -42,7 +42,8 @@ class AdminShopSerializer(serializers.ModelSerializer):
 
 class StaffShopSerializer(serializers.ModelSerializer):
     categories = serializers.PrimaryKeyRelatedField(many=True, queryset=Category.objects.all())
-    parent = serializers.StringRelatedField(read_only=True)
+    parent = serializers.PrimaryKeyRelatedField(queryset=Shop.objects.all(), required=False, allow_null=True)
+    allows_branches = serializers.BooleanField(required=False, default=True)
 
     class Meta:
         model = Shop
@@ -61,8 +62,9 @@ class StaffShopSerializer(serializers.ModelSerializer):
             'longitude',
 
             'is_active',
-            'is_base'
-        )        
+            'is_base',
+            'allows_branches',
+        )
     
     def validate(self, attrs):
         validated_data =  super().validate(attrs)

@@ -97,6 +97,13 @@ class PhoneNumberLogInSerializer(serializers.Serializer):
                         _('Staff documents are incomplete.')
                     )
 
+                if user.status_as_staff == User.STATUS_AS_STAFF_REJECTED:
+                    raise ValidationError(
+                        _('Staff documents rejected: %(reason)s') % {
+                            'reason': user.rejection_message or ''
+                        }
+                    )
+
                 if user.status_as_staff != User.STATUS_AS_STAFF_ACCEPTED:
                     raise ValidationError(
                         _('Staff account is not accepted yet.')

@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -21,7 +22,7 @@ class ProfileView(CreateAPIView, RetrieveUpdateAPIView):
     serializer_class = UserCreateGetProfileSerializer
 
     def get_object(self):
-        return self.get_queryset().get()
+        return get_object_or_404(self.get_queryset())
 
     def get_queryset(self):
         return UserProfile.objects.filter(user=self.request.user)\

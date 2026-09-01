@@ -39,4 +39,8 @@ def exchange_currency(from_currency, to_currency):
     if to_code == 'syp':
         rate /= OLD_TO_NEW_SYP_FACTOR
 
-    return rate
+    # The */ 100 rescale above introduces float noise (e.g. 11059.6 / 100 ==
+    # 110.59599999999999), and that noise otherwise flows straight into every
+    # conversion downstream. Round to the same precision Currency.exchange_rate
+    # is stored at, so callers always get a clean number.
+    return round(rate, 6)

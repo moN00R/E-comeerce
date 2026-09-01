@@ -20,6 +20,7 @@ class Shop(HistoricalAuditModel):
 
     is_active = models.BooleanField(default=True)
     is_base = models.BooleanField(default=False)
+    allows_branches = models.BooleanField(default=True)
 
     def clean(self):
         super().clean()
@@ -28,23 +29,33 @@ class Shop(HistoricalAuditModel):
             raise ValidationError({'parent':'the branch shop should have a parent.'})
 
         if not self.user_profile.user.is_staff:
-            raise ValidationError({'user_profile':'The owner should be staff.'})            
-        
+            raise ValidationError({'user_profile':'The owner should be staff.'})
+
         if self.parent_id == self.id and self.id is not None:
             raise ValidationError({"parent": "A shop cannot be its own parent."})
 
         if self.is_base and self.parent is not None:
             raise ValidationError({"parent": "A base shop represents the main brand/father and cannot be assigned a parent branch."})
 
+        if self.is_base:
+            existing_base = Shop.objects.filter(
+                user_profile=self.user_profile, is_base=True
+            ).exclude(pk=self.pk).exists()
+            if existing_base:
+                raise ValidationError({'is_base': 'This owner already has a base shop. Only one base shop is allowed per owner.'})
+
         if self.parent:
             if self.parent.parent_id is not None:
                 raise ValidationError({ "parent": f"Cannot assign '{self.parent.name}' as a parent. It is already a child branch."})
-            
+
             if self.id and self.child_shops.exists():
                 raise ValidationError({ "parent": "This shop is already a father to other child branches. It cannot become a child."})
-            
+
             if self.user_profile != self.parent.user_profile:
                 raise ValidationError({"parent": f"Authorization Error: You cannot create a branch under '{self.parent.name}' because you do not own that base brand."})
+
+            if not self.parent.allows_branches:
+                raise ValidationError({"parent": f"'{self.parent.name}' was set up as a single shop and does not accept branches."})
     
     def save(self, *args, **kwargs):
         self.full_clean()

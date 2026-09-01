@@ -27,6 +27,8 @@ django-modeltranslation = "*"
 django-apscheduler = "*"
 pandas = '*'
 mysqlclient = "*"
+stripe = "*"
+lightgbm = "*"
 
 [dev-packages]
 

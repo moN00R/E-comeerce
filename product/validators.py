@@ -112,6 +112,26 @@ def validate_attributes_category(
             raise ValidationError(f"{attribute.name} is not valid for {category.name}.")
 
 
+def validate_required_attributes_provided(
+        category: Category,
+        attributes_values: list[dict],
+    ):
+    required_attributes = get_attributes_by_category(category).filter(
+        is_required=True,
+        is_active=True,
+    )
+    provided_attribute_ids = {
+        attribute_value['attribute'].id for attribute_value in attributes_values
+    }
+    missing = [
+        attribute for attribute in required_attributes
+        if attribute.id not in provided_attribute_ids
+    ]
+    if missing:
+        missing_names = ', '.join(attribute.name for attribute in missing)
+        raise ValidationError(f'These required attributes are missing: {missing_names}.')
+
+
 def validate_attributes_values(attributes_values: list[dict]):
     for attribute_value in attributes_values:
         full_validate_attribute_values(

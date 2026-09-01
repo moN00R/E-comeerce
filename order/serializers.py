@@ -162,6 +162,7 @@ class ShopOrderItemSerializer(serializers.ModelSerializer):
             'order_status_display',
             'order_created_at',
             'driver',
+            'shop',
             'product',
             'product_name',
             'price',
